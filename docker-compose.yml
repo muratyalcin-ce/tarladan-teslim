@@ -3,7 +3,20 @@ services:
     build:
       context: .
     image: tarladan-teslim-web:dev
-    ports:
-      - "8000:8000"
+    environment:
+      FORWARDED_ALLOW_IPS: "*"
+    expose:
+      - "8000"
     init: true
+    restart: unless-stopped
+
+  nginx:
+    build:
+      context: ./nginx
+    image: tarladan-teslim-nginx:dev
+    ports:
+      - "8080:80"
+    depends_on:
+      web:
+        condition: service_healthy
     restart: unless-stopped

@@ -19,8 +19,11 @@ app/
   main.py              routes and app setup
   templates/           Jinja2 templates
   static/              CSS and vendored htmx
+nginx/
+  Dockerfile           nginx image
+  conf.d/default.conf  reverse proxy config
 Dockerfile             multi-stage app image
-docker-compose.yml     local compose setup
+docker-compose.yml     app + nginx compose setup
 pyproject.toml         dependencies
 uv.lock                locked versions
 ```
@@ -42,28 +45,55 @@ Open <http://127.0.0.1:8000>.
 docker compose up --build
 ```
 
-Open <http://127.0.0.1:8000>. The image contains the application code, so no
-bind mounts are required.
+Open <http://127.0.0.1:8080>. nginx is the only published service and proxies
+requests to the app over the Compose network. The app's port `8000` is not
+published to the host. The images contain the application code, so no bind
+mounts are required.
 
-Or without Compose:
+Or without Compose (app only, bypassing nginx):
 
 ```bash
 docker build -t tarladan-teslim-web:dev .
 docker run --rm -p 8000:8000 tarladan-teslim-web:dev
 ```
 
+## nginx
+
+The proxy listens on `8080` locally and forwards to `web:8000`. Its config is
+baked into the image from `nginx/conf.d/default.conf`.
+
+Useful commands:
+
+```bash
+docker compose exec nginx nginx -t     # validate the config
+docker compose exec nginx nginx -T     # dump the merged config
+docker compose logs -f nginx           # access and error logs
+```
+
+After editing the config, rebuild the service:
+
+```bash
+docker compose up -d --build nginx
+```
+
+Uvicorn trusts the forwarded headers because the `web` service sets
+`FORWARDED_ALLOW_IPS=*`. That is safe only while port `8000` stays unpublished,
+which is the case in Compose.
+
 ## Endpoints
 
-| Path       | Description                                  |
-|------------|----------------------------------------------|
-| `/`        | HTML page with the htmx hello form           |
-| `/hello`   | HTML fragment returned to htmx (`?name=...`) |
-| `/healthz` | JSON health check used by the Docker image   |
+| Path            | Description                                       |
+|-----------------|---------------------------------------------------|
+| `/`             | HTML page with the htmx hello form                |
+| `/hello`        | HTML fragment returned to htmx (`?name=...`)      |
+| `/healthz`      | JSON health check used by the app image           |
+| `/nginx-health` | Plain-text health check used by the nginx image   |
 
 ## ARM64 / Oracle Ampere A1
 
-The image must match the target architecture. `python:3.13-slim` and the uv
-image are multi-arch, and all pinned dependencies ship ARM64 wheels.
+The images must match the target architecture. `python:3.13-slim`, the uv
+image and `nginx:1.30.6-alpine` are multi-arch, and all pinned Python
+dependencies ship ARM64 wheels.
 
 - **Building on the target machine:** `docker compose up --build` builds for the
   host architecture (arm64 on Ampere) automatically.
@@ -73,10 +103,12 @@ image are multi-arch, and all pinned dependencies ship ARM64 wheels.
   ```bash
   docker buildx build --platform linux/arm64 \
     -t tarladan-teslim-web:dev .
+  docker buildx build --platform linux/arm64 \
+    -t tarladan-teslim-nginx:dev ./nginx
   ```
 
 ## Our plans for the future
 
-- nginx as a reverse proxy in front of the app (separate service and image)
-- PostgreSQL setup (also a separate image)
+- Serve static assets directly from nginx
+- PostgreSQL setup (separate image)
 - HTTPS and deployment
