@@ -1,0 +1,82 @@
+# Tarladan Teslim
+
+Our project for BMT315 - Software Engineering.
+
+This is a full stack application/project with the purpose of bringing the producers and consumers of agricultural products into a common platform.
+Our objective is to cut the middleman, increasing revenue for the seller and reducing price for the buyer.
+
+## Stack
+
+- **Backend:** FastAPI (Python 3.13)
+- **Frontend:** Jinja2 templates, htmx 2.0.11 (vendored)
+- **Packaging:** [uv](https://docs.astral.sh/uv/) with a committed lockfile
+- **Deployment:** Docker / Docker Compose
+
+## Layout
+
+```
+app/
+  main.py              routes and app setup
+  templates/           Jinja2 templates
+  static/              CSS and vendored htmx
+Dockerfile             multi-stage app image
+docker-compose.yml     local compose setup
+pyproject.toml         dependencies
+uv.lock                locked versions
+```
+
+## Run locally with uv
+
+Requires Python 3.13 and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+
+```bash
+uv sync
+uv run uvicorn app.main:app --reload
+```
+
+Open <http://127.0.0.1:8000>.
+
+## Run with Docker
+
+```bash
+docker compose up --build
+```
+
+Open <http://127.0.0.1:8000>. The image contains the application code, so no
+bind mounts are required.
+
+Or without Compose:
+
+```bash
+docker build -t tarladan-teslim-web:dev .
+docker run --rm -p 8000:8000 tarladan-teslim-web:dev
+```
+
+## Endpoints
+
+| Path       | Description                                  |
+|------------|----------------------------------------------|
+| `/`        | HTML page with the htmx hello form           |
+| `/hello`   | HTML fragment returned to htmx (`?name=...`) |
+| `/healthz` | JSON health check used by the Docker image   |
+
+## ARM64 / Oracle Ampere A1
+
+The image must match the target architecture. `python:3.13-slim` and the uv
+image are multi-arch, and all pinned dependencies ship ARM64 wheels.
+
+- **Building on the target machine:** `docker compose up --build` builds for the
+  host architecture (arm64 on Ampere) automatically.
+- **Building on x86 for an ARM host:** use Buildx, which runs the build under
+  emulation and is noticeably slower:
+
+  ```bash
+  docker buildx build --platform linux/arm64 \
+    -t tarladan-teslim-web:dev .
+  ```
+
+## Our plans for the future
+
+- nginx as a reverse proxy in front of the app (separate service and image)
+- PostgreSQL setup (also a separate image)
+- HTTPS and deployment

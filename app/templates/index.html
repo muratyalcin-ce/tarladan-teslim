@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1>{{ app_name }}</h1>
+  <p class="lede">FastAPI, Jinja2 and htmx, running in one small container.</p>
+
+  <form class="hello-form" hx-get="/hello" hx-target="#result" hx-swap="innerHTML">
+    <label for="name">Your name</label>
+    <div class="hello-form__row">
+      <input id="name" name="name" type="text" placeholder="world" autocomplete="off" autofocus>
+      <button type="submit">Say hello</button>
+    </div>
+  </form>
+
+  <div id="result" class="result" aria-live="polite"></div>
+{% endblock %}
