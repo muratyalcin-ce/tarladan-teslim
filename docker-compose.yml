@@ -12,7 +12,8 @@ services:
 
   nginx:
     build:
-      context: ./nginx
+      context: .
+      dockerfile: nginx/Dockerfile
     image: tarladan-teslim-nginx:dev
     ports:
       - "8080:80"

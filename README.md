@@ -59,8 +59,14 @@ docker run --rm -p 8000:8000 tarladan-teslim-web:dev
 
 ## nginx
 
-The proxy listens on `8080` locally and forwards to `web:8000`. Its config is
-baked into the image from `nginx/conf.d/default.conf`.
+The proxy listens on `8080` locally and forwards dynamic requests to
+`web:8000`. Its config is baked into the image from
+`nginx/conf.d/default.conf`.
+
+Requests under `/static/` are served by nginx directly from files baked into
+the nginx image, with a one-hour cache lifetime. The app keeps its own
+`/static` mount so running Uvicorn directly still works, but in Compose nginx
+handles those requests first. Responses are gzipped.
 
 Useful commands:
 
@@ -70,7 +76,7 @@ docker compose exec nginx nginx -T     # dump the merged config
 docker compose logs -f nginx           # access and error logs
 ```
 
-After editing the config, rebuild the service:
+After editing the config or files under `app/static/`, rebuild the service:
 
 ```bash
 docker compose up -d --build nginx
@@ -104,11 +110,10 @@ dependencies ship ARM64 wheels.
   docker buildx build --platform linux/arm64 \
     -t tarladan-teslim-web:dev .
   docker buildx build --platform linux/arm64 \
-    -t tarladan-teslim-nginx:dev ./nginx
+    -f nginx/Dockerfile -t tarladan-teslim-nginx:dev .
   ```
 
 ## Our plans for the future
 
-- Serve static assets directly from nginx
 - PostgreSQL setup (separate image)
 - HTTPS and deployment
