@@ -1,87 +1,100 @@
 # Tarladan Teslim
 
-Our project for BMT315 - Software Engineering.
+Küçük üreticilerin ürünlerini yakın çevrelerindeki tüketicilere haftalık ön sipariş düzeniyle aracısız
+satabilmesi için geliştirilen, kural tabanlı ve mobil uyumlu bir web uygulaması. Üretici hasat listesini açar,
+tüketici ön sipariş verir, ürünler teslim noktasındaki dolaplara bırakılır ve tüketici ürününü siparişe özel
+teslim koduyla alır. Model, Finlandiya'daki REKO yerel gıda gruplarından esinlenir.
 
-This is a full stack application/project with the purpose of bringing the producers and consumers of agricultural products into a common platform.
-Our objective is to cut the middleman, increasing revenue for the seller and reducing price for the buyer.
+Gazi Üniversitesi Teknoloji Fakültesi, Bilgisayar Mühendisliği · BMT-315 Yazılım Mühendisliği · Şube-2 ·
+2026-2027 Güz
 
-## Stack
+> Bu dönem pilot, gönüllü öğrencilerle simülasyon olarak yürütülür: ödeme ve dolap kapağının açılması
+> simüle edilir, gerçek ürün ya da para el değiştirmez.
+
+## Belgeler
+
+- [PROJECT.md](PROJECT.md): amaç, use-case'ler, iş kuralları, kapsam, teknoloji, kararlar
+- [TODO.md](TODO.md): fazlara ve haftalara bölünmüş yapılacaklar
+
+## Ekip
+
+| Üye | Rol |
+| --- | --- |
+| Recep Tuna Göldal | Proje Yöneticisi ve Frontend Geliştiricisi |
+| Yunus Berke Bakır | Backend Geliştiricisi |
+| Eren Karaduman | Veritabanı ve Test Sorumlusu |
+| Murat Yalçın | Altyapı ve Dağıtım Sorumlusu |
+
+## Teknolojiler
 
 - **Backend:** FastAPI (Python 3.13)
-- **Frontend:** Jinja2 templates, htmx 2.0.11 (vendored)
-- **Database:** PostgreSQL 18.6 (Compose service, connection layer configured)
-- **Packaging:** [uv](https://docs.astral.sh/uv/) with a committed lockfile
-- **Deployment:** Docker / Docker Compose
+- **Frontend:** Jinja2 şablonları, htmx 2.0.11 (depoya gömülü / vendored)
+- **Veritabanı:** PostgreSQL 18.6 (Compose servisi, bağlantı katmanı hazır)
+- **Paketleme:** [uv](https://docs.astral.sh/uv/), kilit dosyası depoda
+- **Dağıtım:** Docker / Docker Compose, nginx ters proxy, Oracle Cloud Arm (Always Free)
 
-## Layout
+## Klasör yapısı
 
 ```
 app/
-  config.py            settings loaded from the environment
-  db.py                async database engine and sessions
-  main.py              routes and app setup
-  templates/           Jinja2 templates
-  static/              CSS and vendored htmx
+  config.py            ortam değişkenlerinden okunan ayarlar
+  db.py                async veritabanı motoru ve oturumlar
+  main.py              rotalar ve uygulama kurulumu
+  templates/           Jinja2 şablonları
+  static/              CSS ve depoya gömülü htmx
 nginx/
-  Dockerfile           nginx image
-  conf.d/default.conf  reverse proxy config
-Dockerfile             multi-stage app image
-docker-compose.yml     app + nginx + postgres compose setup
-.env.example           environment template
-pyproject.toml         dependencies
-uv.lock                locked versions
+  Dockerfile           nginx imajı
+  conf.d/default.conf  ters proxy ayarı
+Dockerfile             çok aşamalı uygulama imajı
+docker-compose.yml     app + nginx + postgres compose kurulumu
+.env.example           ortam değişkenleri şablonu
+pyproject.toml         bağımlılıklar
+uv.lock                kilitli sürümler
 ```
 
-## Run locally with uv
+## Yerelde uv ile çalıştırma
 
-Requires Python 3.13, [uv](https://docs.astral.sh/uv/getting-started/installation/),
-and a running PostgreSQL instance.
+Gerekenler: Python 3.13, [uv](https://docs.astral.sh/uv/getting-started/installation/) ve çalışan bir
+PostgreSQL.
 
 ```bash
 cp .env.example .env
-# For host-side runs, change DATABASE_URL to use localhost:5433 instead of db:5432.
+# Bilgisayarında doğrudan çalıştırırken DATABASE_URL'de db:5432 yerine localhost:5433 kullan.
 docker compose up -d db
 uv sync
 uv run uvicorn app.main:app --reload
 ```
 
-Open <http://127.0.0.1:8000>. The `.env` file is gitignored.
+<http://127.0.0.1:8000> adresini aç. `.env` dosyası gitignore'dadır.
 
-## Run with Docker
+## Docker ile çalıştırma
 
 ```bash
 cp .env.example .env
-# Edit .env and set a non-placeholder POSTGRES_PASSWORD.
+# .env dosyasını düzenle ve POSTGRES_PASSWORD için örnek olmayan bir parola belirle.
 docker compose up --build
 ```
 
-Open <http://127.0.0.1:8080>. nginx is the only published service and proxies
-requests to the app over the Compose network. The app's port `8000` is not
-published to the host. The images contain the application code, so no bind
-mounts are required.
+<http://127.0.0.1:8080> adresini aç. Dışarıya açılan tek servis nginx'tir; istekleri Compose ağı üzerinden
+uygulamaya iletir. Uygulamanın `8000` portu bilgisayara açılmaz. İmajlar uygulama kodunu içerdiği için
+bind mount gerekmez.
 
-## Database
+## Veritabanı
 
-PostgreSQL runs as the `db` Compose service using the official
-`postgres:18.6-alpine` image. There is no custom database image: configuration
-is environment variables plus a named volume.
+PostgreSQL, resmî `postgres:18.6-alpine` imajıyla `db` Compose servisi olarak çalışır. Özel bir veritabanı
+imajı yoktur: yapılandırma ortam değişkenleri ve adlandırılmış bir volume'den oluşur.
 
-- The data volume is mounted at `/var/lib/postgresql`. PostgreSQL 18 stores its
-  cluster under `/var/lib/postgresql/18/docker`, and the volume covers the whole
-  parent directory.
-- Port `5433` (configurable with `POSTGRES_PORT`) is published on `127.0.0.1`
-  only, for host tools such as `psql`. It is not reachable from outside the
-  machine.
-- The app connects with `DATABASE_URL` (async SQLAlchemy + psycopg). The engine
-  opens connections lazily, so the app can start while the database is
-  unavailable.
-- There is no schema yet. No tables are created at startup; models and schema
-  changes are a later increment.
-- `POSTGRES_*` values only take effect when the data volume is first
-  initialized. Changing them afterwards requires altering the role/database or
-  recreating the volume.
+- Veri volume'ü `/var/lib/postgresql` yoluna bağlanır. PostgreSQL 18 kümesini
+  `/var/lib/postgresql/18/docker` altında tutar; volume tüm üst dizini kapsar.
+- `5433` portu (`POSTGRES_PORT` ile değiştirilebilir) yalnızca `127.0.0.1` üzerinde, `psql` gibi araçlar
+  için açılır. Makine dışından erişilemez.
+- Uygulama `DATABASE_URL` ile bağlanır (async SQLAlchemy + psycopg). Motor bağlantıları gerektiğinde açar,
+  bu yüzden uygulama veritabanı yokken de başlayabilir.
+- Henüz şema yoktur. Başlangıçta tablo oluşturulmaz; modeller ve şema değişiklikleri sonraki adımdır.
+- `POSTGRES_*` değerleri yalnızca volume ilk kez oluşturulurken geçerli olur. Sonradan değiştirmek için
+  rol/veritabanını değiştirmek ya da volume'ü yeniden oluşturmak gerekir.
 
-Useful commands:
+Yararlı komutlar:
 
 ```bash
 docker compose logs -f db
@@ -89,65 +102,61 @@ docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\dt
 curl localhost:8080/readyz
 ```
 
-`/healthz` is a liveness check with no database dependency. `/readyz` runs
-`SELECT 1` and returns 503 when the database is unreachable.
+`/healthz` veritabanına bağlı olmayan canlılık kontrolüdür. `/readyz` `SELECT 1` çalıştırır ve veritabanına
+ulaşılamazsa 503 döner.
 
-The data volume survives `docker compose down`. Running
-`docker compose down -v` deletes it and everything in it.
+Veri volume'ü `docker compose down` sonrasında da kalır. `docker compose down -v` volume'ü ve içindeki her
+şeyi siler.
 
-For production, prefer a managed PostgreSQL service. If the database is
-self-hosted, automated backups and tested restores are mandatory; a Docker
-volume alone is not a backup.
+Canlı ortamda yönetilen bir PostgreSQL servisi tercih edilmelidir. Veritabanı kendi sunucumuzda çalışıyorsa
+otomatik yedekleme ve denenmiş geri yükleme zorunludur; tek başına bir Docker volume'ü yedek değildir.
 
 ## nginx
 
-The proxy listens on `8080` locally and forwards dynamic requests to
-`web:8000`. Its config is baked into the image from
-`nginx/conf.d/default.conf`.
+Proxy yerelde `8080` portunu dinler ve dinamik istekleri `web:8000` adresine iletir. Ayarı
+`nginx/conf.d/default.conf` dosyasından imaja gömülür.
 
-Requests under `/static/` are served by nginx directly from files baked into
-the nginx image, with a one-hour cache lifetime. The app keeps its own
-`/static` mount so running Uvicorn directly still works, but in Compose nginx
-handles those requests first. Responses are gzipped.
+`/static/` altındaki istekleri nginx, imaja gömülü dosyalardan doğrudan ve bir saatlik önbellek süresiyle
+sunar. Uygulama kendi `/static` bağlantısını korur, böylece Uvicorn doğrudan çalıştırıldığında da çalışır;
+Compose'da bu istekleri önce nginx karşılar. Yanıtlar gzip ile sıkıştırılır.
 
-Useful commands:
+Yararlı komutlar:
 
 ```bash
-docker compose exec nginx nginx -t     # validate the config
-docker compose exec nginx nginx -T     # dump the merged config
-docker compose logs -f nginx           # access and error logs
+docker compose exec nginx nginx -t     # ayarı doğrula
+docker compose exec nginx nginx -T     # birleşik ayarı göster
+docker compose logs -f nginx           # erişim ve hata günlükleri
 ```
 
-After editing the config or files under `app/static/`, rebuild the service:
+Ayarı ya da `app/static/` altındaki dosyaları değiştirdikten sonra servisi yeniden derle:
 
 ```bash
 docker compose up -d --build nginx
 ```
 
-Uvicorn trusts the forwarded headers because the `web` service sets
-`FORWARDED_ALLOW_IPS=*`. That is safe only while port `8000` stays unpublished,
-which is the case in Compose.
+`web` servisi `FORWARDED_ALLOW_IPS=*` ayarladığı için Uvicorn yönlendirilmiş başlıklara güvenir. Bu yalnızca
+`8000` portu dışarı açılmadığı sürece güvenlidir; Compose'da durum budur.
 
-## Endpoints
+## Uç noktalar
 
-| Path            | Description                                       |
+| Yol | Açıklama |
 |-----------------|---------------------------------------------------|
-| `/`             | HTML page with the htmx hello form                |
-| `/hello`        | HTML fragment returned to htmx (`?name=...`)      |
-| `/healthz`      | JSON liveness check used by the app image         |
-| `/readyz`       | JSON readiness check, including the database      |
-| `/nginx-health` | Plain-text health check used by the nginx image   |
+| `/`             | htmx merhaba formunu içeren HTML sayfası          |
+| `/hello`        | htmx'e dönen HTML parçası (`?name=...`)           |
+| `/healthz`      | Uygulama imajının kullandığı JSON canlılık kontrolü |
+| `/readyz`       | Veritabanını da içeren JSON hazırlık kontrolü     |
+| `/nginx-health` | nginx imajının kullandığı düz metin sağlık kontrolü |
 
 ## ARM64 / Oracle Ampere A1
 
-The images must match the target architecture. `python:3.13-slim`, the uv
-image, `nginx:1.30.6-alpine` and `postgres:18.6-alpine` are multi-arch, and all
-pinned Python dependencies (including `psycopg-binary`) ship ARM64 wheels.
+İmajlar hedef mimariyle uyumlu olmalıdır. `python:3.13-slim`, uv imajı, `nginx:1.30.6-alpine` ve
+`postgres:18.6-alpine` çok mimarilidir; sabitlenmiş tüm Python bağımlılıkları (`psycopg-binary` dahil)
+ARM64 paketleriyle gelir.
 
-- **Building on the target machine:** `docker compose up --build` builds for the
-  host architecture (arm64 on Ampere) automatically.
-- **Building on x86 for an ARM host:** use Buildx, which runs the build under
-  emulation and is noticeably slower:
+- **Hedef makinede derleme:** `docker compose up --build` otomatik olarak makinenin mimarisine göre
+  derler (Ampere'de arm64).
+- **x86 üzerinde ARM sunucu için derleme:** Buildx kullanılır; derleme emülasyonla çalışır ve belirgin
+  biçimde yavaştır:
 
   ```bash
   docker buildx build --platform linux/arm64 \
@@ -156,7 +165,14 @@ pinned Python dependencies (including `psycopg-binary`) ship ARM64 wheels.
     -f nginx/Dockerfile -t tarladan-teslim-nginx:dev .
   ```
 
-## Our plans for the future
+## Katkı kuralları
 
-- Database models and schema
-- HTTPS and deployment
+- Her üye kendi dalında çalışır; main korunur.
+- Birleştirmeden önce en az bir üye pull request'i inceler ve testler geçmelidir.
+- Şifre ve anahtarlar `.env` dosyasında tutulur; `.env` depoya eklenmez.
+
+## Sıradaki adımlar
+
+- Veritabanı modelleri ve şema
+- HTTPS ve dağıtım
+- Ayrıntılı plan: [TODO.md](TODO.md)
