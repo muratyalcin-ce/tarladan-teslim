@@ -5,7 +5,7 @@ satabilmesi için geliştirilen, kural tabanlı ve mobil uyumlu bir web uygulama
 tüketici ön sipariş verir, ürünler teslim noktasındaki dolaplara bırakılır ve tüketici ürününü siparişe özel
 teslim koduyla alır. Model, Finlandiya'daki REKO yerel gıda gruplarından esinlenir.
 
-Gazi Üniversitesi Teknoloji Fakültesi, Bilgisayar Mühendisliği · BMT-315 Yazılım Mühendisliği · Şube-2 ·
+Gazi Üniversitesi Teknoloji Fakültesi, Bilgisayar Mühendisliği - BMT-315 Yazılım Mühendisliği - Şube 2 -
 2026-2027 Güz
 
 > Bu dönem pilot, gönüllü öğrencilerle simülasyon olarak yürütülür: ödeme ve dolap kapağının açılması
@@ -167,9 +167,9 @@ ARM64 paketleriyle gelir.
 
 ## Katkı kuralları
 
-- Her üye kendi dalında çalışır; main korunur.
+- Her üye kendi branşında çalışır, main branşı korunur.
 - Birleştirmeden önce en az bir üye pull request'i inceler ve testler geçmelidir.
-- Şifre ve anahtarlar `.env` dosyasında tutulur; `.env` depoya eklenmez.
+- Şifre ve anahtarlar `.env` dosyasında tutulur, `.env` depoya eklenmez.
 
 ## Sıradaki adımlar
 
