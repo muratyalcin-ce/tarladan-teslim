@@ -1,7 +1,7 @@
-# Tarladan Teslim — Proje Spesifikasyonu
+# Tarladan Teslim - Proje Spesifikasyonu
 
 Bu dosya bu depoda çalışan tüm ekip üyeleri ve AI araçları içindir. Kod yazmadan önce oku.
-Kaynak: Fizibilite Raporu (18 Kasım 2026). Yapılacaklar: TODO.md · Tanıtım ve kurulum: README.md
+Kaynak: Fizibilite Raporu (18 Kasım 2026). Yapılacaklar [TODO.md](TODO.md) dosyasındadır, tanıtım ve kurulum ise [README.md](README.md) dosyasında yer alır.
 
 ## Amaç
 Küçük üreticilerin ürünlerini yakın çevrelerindeki tüketicilere haftalık ön sipariş düzeniyle
@@ -50,7 +50,7 @@ Bildirim ve simüle ödeme ayrı use-case değildir; sistemin iç adımlarıdır
 - Teslim noktası ekranı: kod girilir, doğrulanırsa simüle "bölme açıldı" mesajı gösterilir. Bölme numarası tüketiciye gösterilmez.
 - Soğuk zincir gerektiren ürünler satılmaz.
 
-## Kapsam DIŞI — sorulmadan EKLENMEZ
+## Kapsam DIŞI, sorulmadan EKLENMEZ
 - Pazaryeri işlevleri: herkese açık vitrin, komisyon, satıcı puanlama
 - Gerçek ödeme tahsilatı ve ödeme sağlayıcı entegrasyonu
 - Kargo, evde teslim, motokurye (ileride değerlendirilebilir)
@@ -63,9 +63,9 @@ Bildirim ve simüle ödeme ayrı use-case değildir; sistemin iç adımlarıdır
 - Ürün ve üretici denetimi (gıda güvenliği/kalite)
 
 ## Teknoloji (sürümler sabitlenir)
-Python 3.13.18 + uv 0.13.6 · FastAPI 0.162.0 (Starlette 1.10.0) · Uvicorn 0.54.0 · Jinja2 3.1.6 ·
-HTMX 2.0.11 · PostgreSQL 18.6 · SQLAlchemy 2.1.6 · psycopg 3.3.6 · pytest 9.2.0 · nginx 1.30.6 ·
-Docker Engine 29 · Oracle Cloud Arm (Always Free) · DuckDNS alt alan adı + Let's Encrypt.
+Python 3.13.18 + uv 0.13.6, FastAPI 0.162.0 (Starlette 1.10.0), Uvicorn 0.54.0, Jinja2 3.1.6,
+HTMX 2.0.11, PostgreSQL 18.6, SQLAlchemy 2.1.6, psycopg 3.3.6, pytest 9.2.0, nginx 1.30.6,
+Docker Engine 29, Oracle Cloud Arm (Always Free), DuckDNS alt alan adı + Let's Encrypt.
 - Sunucu tarafı şablon (Jinja2 + HTMX). Ayrı JS framework'ü (React, Vue) ve JS derleme zinciri yok.
 - HTMX sorun çıkarırsa düz form gönderimine dönülebilir (Risk R1).
 - Yeni kütüphane eklemek ekip kararıdır: önce sor, onaylanırsa "Kararlar"a yaz.
@@ -74,7 +74,7 @@ Docker Engine 29 · Oracle Cloud Arm (Always Free) · DuckDNS alt alan adı + Le
 - Rol ve grup üyeliği her istekte denetlenir. Üretici yalnızca kendi listesini, tüketici yalnızca kendi siparişini yönetir. Yetki testleri yazılır.
 - Parola yalnızca tuzlu ve yavaş özetle saklanır. Oturum zaman aşımı ve art arda hatalı giriş sınırı vardır.
 - Sorgular parametrelidir (ORM), şablonlarda otomatik kaçış açıktır.
-- Gizli anahtarlar ortam değişkenindedir (.env), depoya girmez. Bağımlılık sürümleri sabitlenir.
+- Gizli anahtarlar ortam değişkenindedir (.env), kesinlikle depoya girmez. Bağımlılık sürümleri sabitlenir.
 - Günlüklerde parola ve gereksiz kişisel veri tutulmaz.
 - Toplanan veri: ad-soyad, e-posta (giriş kimliği), parola özeti, grup üyeliği, sipariş kayıtları, teknik kayıtlar. Fazlası toplanmaz.
 - Kayıt sırasında ve ayrı bir sayfada KVKK aydınlatma metni gösterilir.
@@ -87,11 +87,11 @@ Docker Engine 29 · Oracle Cloud Arm (Always Free) · DuckDNS alt alan adı + Le
 - Murat Yalçın: altyapı ve dağıtım (Docker, sunucu, güvenlik kontrol listesi, yedekleme, TEYDEB dosyası)
 
 ## Çalışma düzeni
-- Herkes kendi dalında çalışır. main korunur; birleştirmeden önce en az bir üye PR'ı inceler; main'e Murat birleştirir.
-- Her birleştirmede GitHub Actions ile pytest çalışır; başarısız derleme birleştirilmez.
-- Görev takibi GitHub Projects'te; plan TODO.md'de.
+- Herkes kendi dalında çalışır. main branşı korunur, birleştirmeden önce en az bir üye PR'ı inceler, main branşına Murat birleştirir.
+- Her birleştirmede GitHub Actions ile pytest çalışır, başarısız derleme olur ise branş main branşla birleştirilmez.
+- Görev takibi için GitHub Projects kullanılacaktır, plan ise [TODO.md'de](TODO.md) yer alır.
 
-## Klasör yapısı (Murat'ın iskeleti; ayrıntı ve çalıştırma: README.md)
+## Klasör yapısı (Basit proje hiyerarşisi)
 ```
 app/
   config.py      ortam değişkenlerinden ayarlar
@@ -106,7 +106,7 @@ pyproject.toml, uv.lock          bağımlılıklar ve kilitli sürümler
 ```
 - Veritabanı erişimi async SQLAlchemy + psycopg ile. Yeni kod bu düzene uyar.
 - htmx depoda (app/static) duruyor. CDN bağlantısı eklenmez.
-- Henüz tablo/şema yok; modeller sıradaki adım.
+- Henüz tablo/şema yok, modeller sıradaki adım.
 - Mevcut uç noktalar: `/`, `/hello` (htmx örneği), `/healthz`, `/readyz`, `/nginx-health`.
 
 ## Komutlar
@@ -126,13 +126,13 @@ pyproject.toml, uv.lock          bağımlılıklar ve kilitli sürümler
 - İstenen görev dışındaki dosyaları değiştirme.
 - İş kuralları ya da kararlarla çelişen bir istek gelirse uygulamadan önce çelişkiyi söyle.
 
-## Kararlar (yeni karar EN ÜSTE; eski karar silinmez, "yerine geçti" diye işaretlenir)
-- K-009 · 19.11.2026 · Alma süresi dolumu sayfa açılışında hesaplanır; zamanlanmış iş/arka plan servisi yok. (Gerekçe: en basit yol, ek servis yok)
-- K-008 · 19.11.2026 · Giriş çerezi 30 gün geçerli, sonra yeniden giriş. (Fizibilite Tablo 15'teki oturum zaman aşımıyla uyumlu)
-- K-007 · 19.11.2026 · Son sipariş tarihini üretici, listeyi açarken belirler. Tarih geçince yeni sipariş alınmaz; listeyi yalnızca sipariş verenler görür.
-- K-006 · 19.11.2026 · Tüketici davet bağlantısıyla onaysız katılır; yalnızca üretici başvurusu onaylanır.
-- K-005 · 18.11.2026 · Pilot tamamen simüle: 1 üretici, 3 tüketici, Grup Yöneticisi bir ekip üyesi; 21-31 Aralık 2026, en az 2 tam haftalık döngü. Teslim noktası bir ekip üyesinin bilgisayarındaki tarayıcı sayfasıyla simüle edilir.
-- K-004 · 17.11.2026 · E-posta bildirimi yok; bildirimler yalnızca uygulama içi.
-- K-003 · 17.11.2026 · Ödeme yalnızca simüle; sağlayıcı ve kart verisi yok. (iyzico sandbox planının yerine geçti)
-- K-002 · Kasım 2026 · Akıllı dolap yok; kod ekranda doğrulanır, "bölme açıldı" simüle edilir. (mini PC + otomatik dolap tasarımının yerine geçti)
-- K-001 · Kasım 2026 · Teknoloji yığını yukarıdaki gibi; gerekçeler Fizibilite Tablo 6'da.
+## Kararlar (yeni karar EN ÜSTE eklenecektir, eski kararlar silinmez, "yerine geçti" diye işaretlenmesi gerekir)
+- K-009 - 19.11.2026 - Alma süresi dolumu sayfa açılışında hesaplanır, zamanlanmış iş/arka plan servisi yok. (Gerekçe: en basit yol, ek servis yok)
+- K-008 - 19.11.2026 - Giriş çerezi 30 gün geçerlidir, sonra yeniden giriş gereklidir. (Fizibilite Tablo 15'teki oturum zaman aşımıyla uyumlu)
+- K-007 - 19.11.2026 - Son sipariş tarihini üretici, listeyi açarken belirler. Tarih geçince yeni sipariş alınmaz ve listeyi yalnızca sipariş verenler görür.
+- K-006 - 19.11.2026 - Tüketici davet bağlantısıyla onaysız katılır, yalnızca üretici başvurusu onaylanır.
+- K-005 - 18.11.2026 - Pilot tamamen simüle: 1 üretici, 3 tüketici, Grup Yöneticisi bir ekip üyesi; 21-31 Aralık 2026, en az 2 tam haftalık döngü. Teslim noktası bir ekip üyesinin bilgisayarındaki tarayıcı sayfasıyla simüle edilir.
+- K-004 - 17.11.2026 - E-posta bildirimi eklenmeyecektir, bildirimler yalnızca uygulama içi olacaktır.
+- K-003 - 17.11.2026 - Ödeme yalnızca simüle edilecektir, sağlayıcı ve kart verisi yok. (iyzico sandbox planının yerine geçti)
+- K-002 - Kasım 2026 - Akıllı dolap gerçekten kullanılmayacaktır, kod ekranda doğrulanır, "bölme açıldı" simüle edilir. (mini PC + otomatik dolap tasarımının yerine geçti)
+- K-001 - Kasım 2026 - Teknoloji yığını yukarıdaki gibidir. Gerekçeler Fizibilite Raporu'nda Tablo 6'da yer alır.
