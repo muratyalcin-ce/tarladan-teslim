@@ -1,0 +1,91 @@
+# Yapılacaklar - Tarladan Teslim
+
+Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.md
+- Her madde yaklaşık tek oturumluk iştir (1-2 saat). Büyük gelirse böl.
+- Etiketler: [FE] Tuna - [BE] Yunus - [DB/Test] Eren - [ALT] Murat - [PM] Tuna - [Ekip] hepsi
+- GitHub Projects ile ilişki: Ana liste bu dosyada yer alır, Github Projects ile takibi yapılır.
+- Açık karar kalmadı (19.11.2026). Yeni belirsizlik çıkarsa [netleştir] etiketiyle eklenir.
+
+## Takvim (ders haftaları)
+| Hafta | Tarih | Odak | Teslim |
+| --- | --- | --- | --- |
+| H10 | 23-27 Kas | Faz 0 iskelet, Faz 1 başlangıç | M2 İsterler Raporu (H10-H11) |
+| H11 | 30 Kas-4 Ara | Faz 1, Faz 2 | M2 |
+| H12 | 7-11 Ara | Faz 2, Faz 3 | — |
+| H13 | 14-18 Ara | Faz 3, Faz 4 başlangıç | M3 TEYDEB öneri dosyası |
+| H14 | 21-25 Ara | Pilot 1. hafta, düzeltmeler | M4 Sunum ve final (H14-H15) |
+| H15 | 28 Ara-1 Oca | Pilot 2. hafta, ölçüm | M4 |
+
+## Faz 0 - İskelet ve ortak kurallar (H10)
+- [x] [ALT] Depo iskeleti: klasör yapısı, uv projesi, kilitli bağımlılıklar, .gitignore, .env.example
+- [x] [ALT] docker-compose: uygulama + PostgreSQL + nginx yerelde tek komutla açılır
+- [x] [ALT] FastAPI iskeleti: Jinja2, statik dosyalar, htmx (vendored), /healthz ve /readyz
+- [ ] [ALT] pytest'i bağımlılıklara ekle + GitHub Actions: her PR'da test. Main dal koruması ve en az bir inceleme kuralı
+- [x] [Ekip] Herkes iskeleti kendi bilgisayarında README'deki adımlarla çalıştırabiliyor
+- [ ] [FE] base.html: mobil uyumlu düzen, üst menü, bilgi/hata mesajı alanı (mevcut şablonları temel al)
+- [ ] [FE] HTMX öğrenme: mevcut /hello örneğini incele, bir form + listeyi sayfa yenilemeden güncelleyen küçük deneme (Risk R1)
+- [ ] [DB/Test] Veritabanı şeması taslağı (ER diyagramı) - İP4
+- [ ] [BE+FE] Sayfa-endpoint sözleşmesi: her ekran hangi URL'den hangi veriyi alır, PROJECT.md'ye ekle
+- [ ] [Ekip] Kararlar: kod içi adlandırma dili (iskelet İngilizce), biçimlendirici -> PROJECT.md
+
+## Faz 1 - Kimlik ve grup: UC1-UC3 (H10-H11)
+- [ ] [DB/Test] Modeller: Kullanıcı, Grup (teslim noktası, teslim günleri, alma süresi), Üyelik (rol, durum)
+- [ ] [BE] Kayıt, giriş, çıkış: parola özeti, 30 günlük oturum çerezi (K-008), art arda hatalı giriş sınırı
+- [ ] [BE] Rol ve üyelik denetimi (her istekte) + yetki testleri
+- [ ] [FE] Kayıt ve giriş ekranları
+- [ ] [FE] KVKK aydınlatma sayfası + kayıt formunda bağlantısı
+- [ ] [BE] UC1 Grup Oluştur: teslim noktası, haftalık 2-3 teslim günü, alma süresi (en çok 7 gün)
+- [ ] [FE] UC1 Grup oluşturma ve grup ayarları ekranı
+- [ ] [BE] UC2 Gruba Katıl: davet bağlantısıyla katılma, tüketici doğrudan üye olur, üretici "onay bekliyor" durumunda başlar (K-006)
+- [ ] [FE] UC2 Katılma ekranı (rol seçimi: üretici / tüketici)
+- [ ] [BE] UC3 Üretici başvurusunu onayla / reddet
+- [ ] [FE] UC3 Yönetici için başvuru listesi ekranı
+- [ ] [DB/Test] UC1-UC3 kabul testleri
+
+## Faz 2 - Haftalık sipariş döngüsü: UC4-UC5 (H11-H12)
+- [ ] [DB/Test] Ürün kataloğu (önceden tanımlı ürün ve birimler) + örnek veri
+- [ ] [DB/Test] Modeller: Hasat listesi, liste kalemi (ürün, birim, fiyat, miktar), Sipariş, sipariş kalemi, ödeme durumu
+- [ ] [BE] UC4 Hasat Listesi Aç: katalogdan seçim, birim ve fiyat zorunlu, üretici son sipariş tarihini girer (K-007)
+- [ ] [BE] Son sipariş tarihi geçince yeni sipariş kapanı ve; liste yalnızca sipariş verenlere görünür (K-007)
+- [ ] [BE] İçerik denetimi: telefon, IBAN, bağlantı içeren metinleri engelleme + birim testleri
+- [ ] [FE] UC4 Hasat listesi oluşturma ekranı (HTMX ile kalem ekleme/silme)
+- [ ] [BE] UC5 Ön Sipariş Ver: miktar kalan stoğu aşamaz, stok düşümü işlem bütünlüğüyle
+- [ ] [FE] UC5 Hasat listesini görüntüleme ve sipariş ekranı
+- [ ] [FE] Sipariş öncesi "cayma hakkı yoktur" bilgisi + onay kutusu
+- [ ] [BE] Simüle ödeme adımı (yalnızca ödeme durumu kaydı)
+- [ ] [FE] Simüle ödeme ekranı: "Bu bir simülasyondur", kart alanı yok
+- [ ] [FE] "Siparişlerim" ekranı: sipariş durumları
+- [ ] [DB/Test] Eşzamanlı sipariş ve stok testi; UC4-UC5 kabul testleri
+
+## Faz 3 - Toplama ve teslim: UC6-UC8 (H12-H13)
+- [ ] [BE] UC6 Toplama Listesi: siparişlerden ürün bazında toplam miktar
+- [ ] [FE] UC6 Toplama listesi ekranı (telefonda okunur)
+- [ ] [BE] UC7 Teslim Listesi: sipariş bazında liste, "teslim noktasına bırakıldı" işareti, teslim kodu üretimi
+- [ ] [FE] UC7 Teslim listesi ekranı
+- [ ] [BE] Uygulama içi bildirimler: ürün teslim noktasında + kod gösterimi
+- [ ] [FE] Bildirim alanı (menüde sayaç ve liste)
+- [ ] [BE] UC8 Teslimi İşaretle: kod doğrulama, tek kullanım, süre kontrolü, hatalı deneme sınırı
+- [ ] [FE] Teslim noktası ekranı: kod girişi + simüle "bölme açıldı" mesajı (bölme numarası gösterilmez)
+- [ ] [BE] Alma süresi kuralları: bitimden 1 gün önce hatırlatma, süre dolunca "Alınmadı", kontrol sayfa açılışında yapılır (K-009)
+- [ ] [FE] Üretici ve yönetici için "Alınmadı" siparişler görünümü
+- [ ] [DB/Test] Teslim kodu ve alma süresi testleri, liste miktarı = sipariş toplamı testi, UC6-UC8 kabul testleri
+
+## Faz 4 - Kalite, dağıtım, pilot (H13-H15)
+- [ ] [FE] Uygulama içi kullanım kılavuzu (üretici, tüketici, yönetici)
+- [ ] [FE] Erişilebilirlik kontrolü: WCAG 2.2 AA (karşıtlık, klavye, etiketli alanlar)
+- [ ] [FE] Mobil sayfa yükleme ölçümü: hasat listesi ve sipariş sayfaları 3 saniyenin altında (5 ölçüm ortalaması)
+- [ ] [ALT] Güvenlik kontrol listesi (Fizibilite Tablo 15, OWASP Top 10:2025)
+- [ ] [ALT] Oracle Cloud sunucu kurulumu, Docker ile yayın, DuckDNS + Let's Encrypt HTTPS
+- [ ] [ALT] Günlük veritabanı yedeği (sunucu dışında)
+- [ ] [DB/Test] Demo verisi: 1 üretici, 3 tüketici, 1 yönetici, örnek hasat listesi
+- [ ] [DB/Test] 8 use-case'in 8'i kabul testlerinden geçer (başarı ölçütü)
+- [ ] [PM] Pilot hazırlığı: gönüllüler, kısa tanıtım, teslim günlerinin duyurusu
+- [ ] [Ekip] Pilot: 21-31 Aralık, en az 2 tam haftalık döngü, Teslimi İşaretle kayıtları + gözlem notu
+- [ ] [FE] Pilot sonu memnuniyet anketi (3 soru: kolaylık, güven, tekrar kullanma, hedef 4/5)
+- [ ] [PM] Pilot verisinin 30 gün içinde silinmesi ya da anonimleştirilmesi (KVKK)
+
+## Raporlar ve teslimler (kod dışı)
+- [ ] [DB/Test] İsterler Raporu (IEEE 830) + use-case tanımları - M2, H10-H11
+- [ ] [DB/Test] UML modelleri (Enterprise Architect) - İP4, H9-H11
+- [ ] [ALT] TEYDEB proje öneri dosyası - M3, H13
+- [ ] [PM] Sunum, demo ve final raporu - M4, H14-H15
