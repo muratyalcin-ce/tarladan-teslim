@@ -31,7 +31,7 @@ Gazi Üniversitesi Teknoloji Fakültesi, Bilgisayar Mühendisliği - BMT-315 Yaz
 - **Frontend:** Jinja2 şablonları, htmx 2.0.11 (depoya gömülü / vendored)
 - **Veritabanı:** PostgreSQL 18.6 (Compose servisi, bağlantı katmanı hazır)
 - **Paketleme:** [uv](https://docs.astral.sh/uv/), kilit dosyası depoda
-- **Dağıtım:** Docker / Docker Compose, nginx ters proxy, Oracle Cloud Arm (Always Free)
+- **Dağıtım:** Docker / Docker Compose, nginx ters proxy, Let's Encrypt TLS, Oracle Cloud Arm (Always Free)
 
 ## Klasör yapısı
 
@@ -44,13 +44,28 @@ app/
   static/              CSS ve depoya gömülü htmx
 nginx/
   Dockerfile           nginx imajı
-  conf.d/default.conf  ters proxy ayarı
+  conf.d/default.conf  geliştirme ters proxy ayarı (HTTP)
+  prod.conf            canlı ters proxy ayarı (80/443 + TLS)
+docker-compose.yml     geliştirme compose kurulumu
+docker-compose.prod.yml canlı compose eklentisi (443, TLS, certbot)
 Dockerfile             çok aşamalı uygulama imajı
-docker-compose.yml     app + nginx + postgres compose kurulumu
 .env.example           ortam değişkenleri şablonu
 pyproject.toml         bağımlılıklar
 uv.lock                kilitli sürümler
+letsencrypt/           çalışma zamanı sertifikaları (git dışında)
+certbot-www/           ACME doğrulama dosyaları (git dışında)
 ```
+
+## Ortamlar
+
+| Ortam | Komut | Adres |
+|---|---|---|
+| Yerel (uv) | `uv run uvicorn app.main:app --reload` | <http://127.0.0.1:8000> |
+| Geliştirme (Docker) | `docker compose up --build` | <http://127.0.0.1:8080> |
+| Canlı (Docker + TLS) | `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` | `https://example.com` |
+
+Canlı komut, ilk sertifika alındıktan sonra kullanılır; ilk kurulum adımları
+aşağıdadır.
 
 ## Yerelde uv ile çalıştırma
 
@@ -67,7 +82,11 @@ uv run uvicorn app.main:app --reload
 
 <http://127.0.0.1:8000> adresini aç. `.env` dosyası gitignore'dadır.
 
-## Docker ile çalıştırma
+## Geliştirme ortamı (Docker)
+
+Geliştirme için HTTP ve `8080` kullanılır. TLS, alan adı ve certbot bu ortamda
+gerekmez; `certbot` servisi `tools` profilinde olduğu için normal başlatmada
+çalışmaz.
 
 ```bash
 cp .env.example .env
@@ -75,9 +94,173 @@ cp .env.example .env
 docker compose up --build
 ```
 
-<http://127.0.0.1:8080> adresini aç. Dışarıya açılan tek servis nginx'tir; istekleri Compose ağı üzerinden
-uygulamaya iletir. Uygulamanın `8000` portu bilgisayara açılmaz. İmajlar uygulama kodunu içerdiği için
-bind mount gerekmez.
+<http://127.0.0.1:8080> adresini aç. Dışarıya açılan tek servis nginx'tir;
+istekleri Compose ağı üzerinden uygulamaya iletir. Uygulamanın `8000` portu
+bilgisayara açılmaz. İmajlar uygulama kodunu içerdiği için bind mount gerekmez.
+`HTTP_PORT` verilmezse `8080` kullanılır.
+
+Canlı ortam için aşağıdaki bölümü kullan; orada portlar `80`/`443` ve TLS
+etkindir.
+
+## Canlı ortam (Oracle + Let's Encrypt)
+
+Bu kurulum nginx'i `80`/`443` üzerinde çalıştırır, Let's Encrypt sertifikası
+alır ve sertifikaları konteyner içinde otomatik yeniler. Sunucuda cron veya
+systemd servisi gerekmez.
+
+### Gereksinimler
+
+- Alan adı (örneğin `example.com`) ve sunucunun rezerve genel IP'sine işaret
+  eden A kaydı. `www` kullanılacaksa onun için de kayıt ekle.
+- Oracle VCN Security List/NSG: TCP `80` ve `443` giriş izinleri.
+- Sunucu güvenlik duvarı: TCP `80` ve `443` izinleri.
+- Port `80` kalıcı olarak açık kalmalıdır; sertifika yenileme HTTP-01
+  doğrulaması kullanır.
+- `.env` içinde güçlü bir `POSTGRES_PASSWORD` bulunmalı.
+- Docker Compose `2.24` veya üzeri (`!override` etiketi için).
+
+Önce `nginx/prod.conf` içindeki `example.com` ve `www.example.com` değerlerini
+gerçek alan adlarınla değiştir. `www` kullanmıyorsan hem `prod.conf` içindeki
+`www.example.com` değerini hem de aşağıdaki certbot komutlarındaki
+`-d www.example.com` kısmını kaldır. Sertifika yolu
+(`/etc/letsencrypt/live/example.com/...`) ile certbot'un `--cert-name` değeri
+aynı olmalıdır.
+
+### 1. Çalışma dizinlerini oluştur
+
+```bash
+mkdir -p letsencrypt certbot-www/.well-known/acme-challenge
+chmod 700 letsencrypt
+```
+
+`letsencrypt/` ve `certbot-www/` git ve Docker build bağlamı dışındadır,
+sertifika ve özel anahtarları asla depoya eklemeyin.
+
+### 2. Geçici HTTP yapılandırmasıyla başlat
+
+İlk sertifika alınmadan nginx TLS yapılandırmasıyla başlayamaz. Bu yüzden önce
+yalnızca HTTP çalıştırılır:
+
+```bash
+HTTP_PORT=80 docker compose up -d --build db web nginx
+```
+
+ACME yolunu test et:
+
+```bash
+echo ok > certbot-www/.well-known/acme-challenge/test
+curl http://example.com/.well-known/acme-challenge/test
+```
+
+`ok` dönmeli; yönlendirme veya 404 olmamalı.
+
+### 3. Sertifikayı al
+
+Önce deneme (dry-run) yap. Let's Encrypt oran sınırları vardır; gerçek sertifika
+istemeyi tekrarlama.
+
+```bash
+docker compose run --rm --no-deps certbot certonly \
+  --dry-run \
+  --webroot -w /var/www/certbot \
+  --cert-name example.com \
+  -d example.com -d www.example.com \
+  --email admin@example.com \
+  --agree-tos --no-eff-email
+```
+
+Dry-run başarılıysa `--dry-run` satırını kaldırarak gerçek sertifikayı al:
+
+```bash
+docker compose run --rm --no-deps certbot certonly \
+  --webroot -w /var/www/certbot \
+  --cert-name example.com \
+  -d example.com -d www.example.com \
+  --email admin@example.com \
+  --agree-tos --no-eff-email
+```
+
+Sertifika, özel anahtar ve yenileme ayarı `letsencrypt/` altına yazılır.
+
+### 4. Canlı yapılandırmaya geç
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+Bu komut:
+
+- `nginx/prod.conf` dosyasını nginx'e bağlar,
+- `80` ve `443` portlarını açar,
+- nginx'in periyodik yeniden yükleme döngüsünü başlatır,
+- `certbot-renew` servisini başlatır.
+
+### 5. Doğrula
+
+```bash
+curl -I http://example.com
+curl -I https://example.com
+curl -s https://example.com/healthz
+curl -s https://example.com/readyz
+
+openssl s_client -connect example.com:443 -servername example.com \
+  </dev/null 2>/dev/null | openssl x509 -noout -subject -dates -issuer
+```
+
+Beklenenler:
+
+- HTTP istekleri HTTPS'e yönlenir; yalnızca ACME yolu ve `/nginx-health`
+  yönlenmez.
+- HTTPS geçerli bir Let's Encrypt sertifikası döndürür.
+- Sayfadaki CSS/htmx adresleri `https://` ile üretilir.
+- `docker compose ps` içinde `nginx`, `web`, `db` sağlıklı; `certbot-renew`
+  çalışıyor olur.
+
+HTTPS doğrulandıktan sonra `nginx/prod.conf` içindeki yorumlu HSTS satırını
+açabilirsin. Test sırasında kısa bir `max-age` ile başlayıp sonra artır.
+
+### Otomatik yenileme
+
+- `certbot-renew` açılışta ve ardından her 12 saatte bir `certbot renew`
+  çalıştırır. Sertifika süresi gelmediyse işlem yapmaz.
+- nginx her 6 saatte bir `nginx -t && nginx -s reload` çalıştırır. Böylece
+  yenilenen sertifika kesintisiz olarak devreye girer.
+- İki servis de `restart: unless-stopped` ile yeniden başlatmaya dayanıklıdır.
+- Logları izle:
+
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f certbot-renew
+  ```
+
+- Yenileme başarısız olsa bile konteyner çalışmaya devam eder. Bu yüzden
+  sertifika süresini harici bir izleme ile takip et; Docker sağlık durumu tek
+  başına TLS'i garanti etmez.
+- `letsencrypt/` dizinini (hesap anahtarı, sertifikalar ve yenileme ayarları)
+  yedekle. Bu dizin kaybolursa nginx TLS yapılandırmasıyla açılamaz; önce HTTP
+  bootstrap adımlarını tekrar uygula veya yedeği geri yükle.
+- Port `80` her zaman açık kalmalıdır.
+
+### Güncelleme
+
+```bash
+git pull
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+`rsync` ile dağıtım yapıyorsan `letsencrypt/` ve `certbot-www/` dizinlerini
+hariç tut; bunlar sunucuya ait durumdur, kaynak kod değildir.
+
+### Sorun giderme
+
+- **nginx açılmıyor:** `nginx/prod.conf` sertifika dosyalarını bekliyor olabilir.
+  Sertifikayı HTTP bootstrap ile al veya `letsencrypt/` yedeğini geri yükle.
+- **HTTP-01 başarısız:** DNS kaydı, VCN'de 80 portu ve sunucu güvenlik duvarı
+  kontrol edilmeli. Cloudflare kullanılıyorsa sertifika alınırken DNS-only modu
+  kullan.
+- **502 Bad Gateway:** nginx çalışıyor ama `web` erişilemiyor; `docker compose ps`
+  ve `docker compose logs web` kontrol edilmeli.
+- **Sertifika yenilenmiyor:** `certbot-renew` loglarına ve port 80 erişimine bak.
+  Denemeler için `--dry-run` kullan.
 
 ## Veritabanı
 
@@ -113,25 +296,37 @@ otomatik yedekleme ve denenmiş geri yükleme zorunludur; tek başına bir Docke
 
 ## nginx
 
-Proxy yerelde `8080` portunu dinler ve dinamik istekleri `web:8000` adresine iletir. Ayarı
-`nginx/conf.d/default.conf` dosyasından imaja gömülür.
+Geliştirmede proxy `8080` portunu dinler ve HTTP kullanır; ayarı
+`nginx/conf.d/default.conf` dosyasından imaja gömülür. Canlı ortamda
+`docker-compose.prod.yml` ile `80`/`443` açılır ve `nginx/prod.conf` salt-okunur
+olarak konteynere bağlanır. Canlı yapılandırma TLS sonlandırır, HTTP'yi HTTPS'e
+yönlendirir ve sertifika yenilemesi için ACME yolunu sunar.
 
-`/static/` altındaki istekleri nginx, imaja gömülü dosyalardan doğrudan ve bir saatlik önbellek süresiyle
-sunar. Uygulama kendi `/static` bağlantısını korur, böylece Uvicorn doğrudan çalıştırıldığında da çalışır;
-Compose'da bu istekleri önce nginx karşılar. Yanıtlar gzip ile sıkıştırılır.
+`/static/` altındaki istekleri nginx, imaja gömülü dosyalardan doğrudan ve bir
+saatlik önbellek süresiyle sunar. Uygulama kendi `/static` bağlantısını korur,
+böylece Uvicorn doğrudan çalıştırıldığında da çalışır; Compose'da bu istekleri
+önce nginx karşılar. Yanıtlar gzip ile sıkıştırılır.
 
 Yararlı komutlar:
 
 ```bash
-docker compose exec nginx nginx -t     # ayarı doğrula
+docker compose exec nginx nginx -t     # geliştirme ayarını doğrula
 docker compose exec nginx nginx -T     # birleşik ayarı göster
 docker compose logs -f nginx           # erişim ve hata günlükleri
 ```
 
-Ayarı ya da `app/static/` altındaki dosyaları değiştirdikten sonra servisi yeniden derle:
+Geliştirme ayarını ya da `app/static/` altındaki dosyaları değiştirdikten sonra
+servisi yeniden derle:
 
 ```bash
 docker compose up -d --build nginx
+```
+
+Canlı ortamda ayar bağlandığı için yeniden derleme gerekmez; konteyneri yeniden
+oluşturmak yeterlidir:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d nginx
 ```
 
 `web` servisi `FORWARDED_ALLOW_IPS=*` ayarladığı için Uvicorn yönlendirilmiş başlıklara güvenir. Bu yalnızca
@@ -170,9 +365,11 @@ ARM64 paketleriyle gelir.
 - Her üye kendi branşında çalışır, main branşı korunur.
 - Birleştirmeden önce en az bir üye pull request'i inceler ve testler geçmelidir.
 - Şifre ve anahtarlar `.env` dosyasında tutulur, `.env` depoya eklenmez.
+- `letsencrypt/` ve `certbot-www/` depoya eklenmez; sertifika ve özel anahtarlar
+  sunucuda kalır.
 
 ## Sıradaki adımlar
 
 - Veritabanı modelleri ve şema
-- HTTPS ve dağıtım
+- Yedekleme, izleme ve operasyon
 - Ayrıntılı plan: [TODO.md](TODO.md)

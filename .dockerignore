@@ -13,3 +13,5 @@ Dockerfile
 .dockerignore
 docker-compose*.yml
 .python-version
+letsencrypt
+certbot-www

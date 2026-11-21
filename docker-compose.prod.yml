@@ -1,0 +1,35 @@
+services:
+  nginx:
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./letsencrypt:/etc/letsencrypt:ro
+      - ./nginx/prod.conf:/etc/nginx/conf.d/default.conf:ro
+    command:
+      - /bin/sh
+      - -c
+      - |
+        while sleep 21600; do
+          nginx -t && nginx -s reload
+        done &
+        exec nginx -g 'daemon off;'
+
+  certbot-renew:
+    image: certbot/certbot:v5.10.0
+    volumes:
+      - ./letsencrypt:/etc/letsencrypt
+      - ./certbot-www:/var/www/certbot
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        trap 'exit 0' TERM
+        while :; do
+          certbot renew --webroot -w /var/www/certbot --quiet
+          sleep 43200 & wait $$!
+        done
+    depends_on:
+      nginx:
+        condition: service_healthy
+    restart: unless-stopped
