@@ -13,6 +13,10 @@ __pycache__/
 .env.*
 !.env.example
 
+# TLS state (Never commit certificates or private keys)
+/letsencrypt/
+/certbot-www/
+
 # Editors / OS
 .idea/
 .vscode/
