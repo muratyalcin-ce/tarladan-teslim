@@ -19,14 +19,16 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 ## Faz 0 - İskelet ve ortak kurallar (H10)
 - [x] [ALT] Depo iskeleti: klasör yapısı, uv projesi, kilitli bağımlılıklar, .gitignore, .env.example
 - [x] [ALT] docker-compose: uygulama + PostgreSQL + nginx yerelde tek komutla açılır
+- [x] [ALT] Alembic baseline, migration akışı ve tek seferlik `migrate` servisi
 - [x] [ALT] FastAPI iskeleti: Jinja2, statik dosyalar, htmx (vendored), /healthz ve /readyz
-- [ ] [ALT] pytest'i bağımlılıklara ekle + GitHub Actions: her PR'da test. Main dal koruması ve en az bir inceleme kuralı
+- [x] [ALT] pytest'i bağımlılıklara ekle + GitHub Actions: her PR'da lint, migration ve test
+- [-] [ALT] GitHub'da main dal koruması ve en az bir inceleme kuralını etkinleştir (Abonelik gerekli, yapılmayacak.)
 - [x] [Ekip] Herkes iskeleti kendi bilgisayarında README'deki adımlarla çalıştırabiliyor
-- [ ] [FE] base.html: mobil uyumlu düzen, üst menü, bilgi/hata mesajı alanı (mevcut şablonları temel al)
-- [ ] [FE] HTMX öğrenme: mevcut /hello örneğini incele, bir form + listeyi sayfa yenilemeden güncelleyen küçük deneme (Risk R1)
-- [ ] [DB/Test] Veritabanı şeması taslağı (ER diyagramı) - İP4
-- [ ] [BE+FE] Sayfa-endpoint sözleşmesi: her ekran hangi URL'den hangi veriyi alır, PROJECT.md'ye ekle
-- [ ] [Ekip] Kararlar: kod içi adlandırma dili (iskelet İngilizce), biçimlendirici -> PROJECT.md
+- [x] [FE] base.html: mobil uyumlu düzen, üst menü, bilgi/hata mesajı alanı (mevcut şablonları temel al)
+- [x] [FE] HTMX öğrenme: mevcut /hello örneğini incele, bir form + listeyi sayfa yenilemeden güncelleyen küçük deneme (Risk R1)
+- [x] [DB/Test] Veritabanı şeması taslağı (ER diyagramı) - İP4
+- [x] [BE+FE] Her ekran hangi URL'den hangi veriyi almalıdır. PROJECT.md dosyasında belirtilmelidir.
+- [x] [Ekip] Kararlar: kod içi adlandırma dili (iskelet İngilizce), biçimlendirici -> PROJECT.md
 
 ## Faz 1 - Kimlik ve grup: UC1-UC3 (H10-H11)
 - [ ] [DB/Test] Modeller: Kullanıcı, Grup (teslim noktası, teslim günleri, alma süresi), Üyelik (rol, durum)

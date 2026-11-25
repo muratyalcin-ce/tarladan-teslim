@@ -29,7 +29,7 @@ Gazi Üniversitesi Teknoloji Fakültesi, Bilgisayar Mühendisliği - BMT-315 Yaz
 
 - **Backend:** FastAPI (Python 3.13)
 - **Frontend:** Jinja2 şablonları, htmx 2.0.11 (depoya gömülü / vendored)
-- **Veritabanı:** PostgreSQL 18.6 (Compose servisi, bağlantı katmanı hazır)
+- **Veritabanı:** PostgreSQL 18.6 (Compose servisi), SQLAlchemy 2.1.6 + psycopg 3.3.6, Alembic migration'ları
 - **Paketleme:** [uv](https://docs.astral.sh/uv/), kilit dosyası depoda
 - **Dağıtım:** Docker / Docker Compose, nginx ters proxy, Let's Encrypt TLS, Oracle Cloud Arm (Always Free)
 
@@ -40,12 +40,17 @@ app/
   config.py            ortam değişkenlerinden okunan ayarlar
   db.py                async veritabanı motoru ve oturumlar
   main.py              rotalar ve uygulama kurulumu
+  templating.py        ortak Jinja2 render yardımcısı
+  models/              SQLAlchemy modelleri (Base hazır)
   templates/           Jinja2 şablonları
   static/              CSS ve depoya gömülü htmx
+migrations/            Alembic migration zinciri
+tests/                 pytest testleri
 nginx/
   Dockerfile           nginx imajı
   conf.d/default.conf  geliştirme ters proxy ayarı (HTTP)
   prod.conf            canlı ters proxy ayarı (80/443 + TLS)
+alembic.ini            Alembic yapılandırması
 docker-compose.yml     geliştirme compose kurulumu
 docker-compose.prod.yml canlı compose eklentisi (443, TLS, certbot)
 Dockerfile             çok aşamalı uygulama imajı
@@ -77,6 +82,7 @@ cp .env.example .env
 # Bilgisayarında doğrudan çalıştırırken DATABASE_URL'de db:5432 yerine localhost:5433 kullan.
 docker compose up -d db
 uv sync
+uv run alembic upgrade head
 uv run uvicorn app.main:app --reload
 ```
 
@@ -102,6 +108,50 @@ bilgisayara açılmaz. İmajlar uygulama kodunu içerdiği için bind mount gere
 Canlı ortam için aşağıdaki bölümü kullan; orada portlar `80`/`443` ve TLS
 etkindir.
 
+## Test ve veritabanı migration'ları
+
+Şema Alembic ile yönetilir. `docker compose up` çalışırken `migrate` servisi
+`alembic upgrade head` komutunu bir kez çalıştırır ve başarıyla çıkar; `web`
+ancak bu işlem bittikten sonra başlar. `docker compose ps -a` içinde `migrate`
+servisinin `Exited (0)` olması normaldir.
+
+Yeni migration:
+
+```bash
+uv run alembic revision --autogenerate -m "add users"
+# migrations/versions/... dosyasını incele, gerekirse düzelt
+uv run alembic upgrade head
+```
+
+Model değişikliği ile migration dosyası aynı commit'te olmalıdır. Uygulanmış bir
+migration dosyası sonradan düzenlenmez; yeni revision eklenir.
+
+Test veritabanı (ilk kez):
+
+```bash
+docker compose up -d db
+docker compose exec db sh -c 'createdb -U "$POSTGRES_USER" tarladan_test' || true
+
+set -a
+. ./.env
+set +a
+export DATABASE_URL="postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:${POSTGRES_PORT:-5433}/tarladan_test"
+
+uv run alembic upgrade head
+uv run pytest
+```
+
+Kod kontrolü:
+
+```bash
+uv run ruff check .
+uv run ruff format --check .
+```
+
+GitHub Actions her PR'da lint, migration ve pytest çalıştırır. Testler CI'da
+geçici bir `postgres:18.6-alpine` servisine karşı çalışır. yerelde dev
+veritabanına dokunulmaz.
+
 ## Canlı ortam (Oracle + Let's Encrypt)
 
 Bu kurulum nginx'i `80`/`443` üzerinde çalıştırır, Let's Encrypt sertifikası
@@ -114,10 +164,10 @@ systemd servisi gerekmez.
   eden A kaydı. `www` kullanılacaksa onun için de kayıt ekle.
 - Oracle VCN Security List/NSG: TCP `80` ve `443` giriş izinleri.
 - Sunucu güvenlik duvarı: TCP `80` ve `443` izinleri.
-- Port `80` kalıcı olarak açık kalmalıdır; sertifika yenileme HTTP-01
+- Port `80` kalıcı olarak açık kalmalıdır. Sertifika yenileme için HTTP-01
   doğrulaması kullanır.
 - `.env` içinde güçlü bir `POSTGRES_PASSWORD` bulunmalı.
-- Docker Compose `2.24` veya üzeri (`!override` etiketi için).
+- Docker Compose `2.24` veya üzeri 
 
 Önce `nginx/prod.conf` içindeki `example.com` ve `www.example.com` değerlerini
 gerçek alan adlarınla değiştir. `www` kullanmıyorsan hem `prod.conf` içindeki
@@ -152,7 +202,7 @@ echo ok > certbot-www/.well-known/acme-challenge/test
 curl http://example.com/.well-known/acme-challenge/test
 ```
 
-`ok` dönmeli; yönlendirme veya 404 olmamalı.
+`ok` dönmeli, yönlendirme veya 404 olmamalı.
 
 ### 3. Sertifikayı al
 
@@ -364,9 +414,9 @@ ARM64 paketleriyle gelir.
 
 - Her üye kendi branşında çalışır, main branşı korunur.
 - Birleştirmeden önce en az bir üye pull request'i inceler ve testler geçmelidir.
-- Şifre ve anahtarlar `.env` dosyasında tutulur, `.env` depoya eklenmez.
-- `letsencrypt/` ve `certbot-www/` depoya eklenmez; sertifika ve özel anahtarlar
-  sunucuda kalır.
+- Şifre ve anahtarlar `.env` dosyasında tutulur, `.env` depoya eklenmemelidir.
+- `letsencrypt/` ve `certbot-www/` depoya eklenmemelidir. Sertifika ve özel anahtarlar
+  sunucuda kalmalıdır.
 
 ## Sıradaki adımlar
 

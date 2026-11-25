@@ -9,9 +9,15 @@ __pycache__
 .env
 .env.*
 README.md
+PROJECT.md
+TODO.md
+tests
+.github
 Dockerfile
 .dockerignore
 docker-compose*.yml
 .python-version
 letsencrypt
 certbot-www
+.coverage
+htmlcov

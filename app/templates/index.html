@@ -1,16 +1,29 @@
 {% extends "base.html" %}
 
+{% block title %}Ana Sayfa · {{ app_name }}{% endblock %}
+
 {% block content %}
-  <h1>{{ app_name }}</h1>
-  <p class="lede">FastAPI, Jinja2 and htmx, running in one small container.</p>
+  <h1>Üreticiden tüketiciye, aracısız.</h1>
+  <p class="lede">
+    Tarladan Teslim, küçük üreticilerin ürünlerini yakın çevrelerindeki
+    tüketicilere haftalık ön siparişle ulaştırdığı yerel gıda platformudur.
+  </p>
 
-  <form class="hello-form" hx-get="/hello" hx-target="#result" hx-swap="innerHTML">
-    <label for="name">Your name</label>
-    <div class="hello-form__row">
-      <input id="name" name="name" type="text" placeholder="world" autocomplete="off" autofocus>
-      <button type="submit">Say hello</button>
-    </div>
-  </form>
+  <section class="demo-card" aria-labelledby="demo-title">
+    <h2 id="demo-title">htmx denemesi</h2>
+    <p class="muted">
+      Bu geçici bölüm, sayfa yenilenmeden sunucudan HTML parçası yüklemenin
+      çalıştığını gösterir.
+    </p>
 
-  <div id="result" class="result" aria-live="polite"></div>
+    <form class="hello-form" hx-get="/hello" hx-target="#result" hx-swap="innerHTML">
+      <label for="name">Adınız</label>
+      <div class="hello-form__row">
+        <input id="name" name="name" type="text" placeholder="Dünya" autocomplete="off" autofocus>
+        <button type="submit">Merhaba de</button>
+      </div>
+    </form>
+
+    <div id="result" class="result" aria-live="polite"></div>
+  </section>
 {% endblock %}

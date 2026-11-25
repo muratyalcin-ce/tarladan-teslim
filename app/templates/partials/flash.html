@@ -1,0 +1,12 @@
+{% if messages %}
+  <div class="flash-stack" aria-live="polite">
+    {% for message in messages %}
+      {% set category = message.category if message is mapping else 'info' %}
+      {% set text = message.text if message is mapping else message %}
+      <p class="flash flash--{{ category }}"
+         role="{{ 'alert' if category == 'error' else 'status' }}">
+        {{ text }}
+      </p>
+    {% endfor %}
+  </div>
+{% endif %}
