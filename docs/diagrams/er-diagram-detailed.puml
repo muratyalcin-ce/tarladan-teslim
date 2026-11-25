@@ -1,0 +1,151 @@
+@startuml
+title Tarladan Teslim — Entity Relationship Diagram (detailed)
+
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam nodesep 45
+skinparam ranksep 55
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam backgroundColor #FFFFFF
+skinparam arrowColor #355844
+skinparam entity {
+  BackgroundColor #F8F8F5
+  BorderColor #355844
+  HeaderBackgroundColor #DDE9E1
+  FontColor #17231C
+}
+
+entity "users" as users {
+  * id : bigint <<PK>>
+  --
+  email : varchar(320) <<UK>>
+  display_name : varchar(120)
+  password_hash : varchar(255)
+  is_active : boolean
+  kvkk_accepted_at : timestamptz
+  failed_login_count : int
+  locked_until : timestamptz
+  created_at : timestamptz
+}
+
+entity "groups" as groups {
+  * id : bigint <<PK>>
+  --
+  name : varchar(120)
+  pickup_point : text
+  pickup_window_days : smallint
+  invite_code : varchar(64) <<UK>>
+  created_by_user_id : bigint <<FK>>
+  created_at : timestamptz
+}
+
+entity "group_pickup_days" as group_pickup_days {
+  * group_id : bigint <<PK,FK>>
+  * weekday : smallint <<PK>>
+}
+
+entity "memberships" as memberships {
+  * id : bigint <<PK>>
+  --
+  user_id : bigint <<FK>>
+  group_id : bigint <<FK>>
+  role : varchar(20)
+  status : varchar(20)
+  created_at : timestamptz
+  updated_at : timestamptz
+}
+
+entity "catalog_products" as catalog_products {
+  * id : bigint <<PK>>
+  --
+  name : varchar(120) <<UK>>
+  unit : varchar(20)
+  is_active : boolean
+}
+
+entity "harvest_lists" as harvest_lists {
+  * id : bigint <<PK>>
+  --
+  group_id : bigint <<FK>>
+  producer_membership_id : bigint <<FK>>
+  order_deadline : timestamptz
+  created_at : timestamptz
+}
+
+entity "harvest_list_items" as harvest_list_items {
+  * id : bigint <<PK>>
+  --
+  harvest_list_id : bigint <<FK>>
+  product_id : bigint <<FK>>
+  unit : varchar(20)
+  price : numeric(10,2)
+  quantity_available : numeric(10,3)
+}
+
+entity "orders" as orders {
+  * id : bigint <<PK>>
+  --
+  harvest_list_id : bigint <<FK>>
+  consumer_membership_id : bigint <<FK>>
+  status : varchar(30)
+  payment_status : varchar(30)
+  total_amount : numeric(10,2)
+  created_at : timestamptz
+  ready_at : timestamptz
+  pickup_deadline : timestamptz
+  picked_up_at : timestamptz
+}
+
+entity "order_items" as order_items {
+  * id : bigint <<PK>>
+  --
+  order_id : bigint <<FK>>
+  harvest_list_item_id : bigint <<FK>>
+  product_name : varchar(120)
+  unit : varchar(20)
+  quantity : numeric(10,3)
+  unit_price : numeric(10,2)
+  line_total : numeric(10,2)
+}
+
+entity "delivery_codes" as delivery_codes {
+  * id : bigint <<PK>>
+  --
+  order_id : bigint <<FK,UK>>
+  code_hash : varchar(255)
+  failed_attempts : int
+  locked_until : timestamptz
+  expires_at : timestamptz
+  used_at : timestamptz
+  created_at : timestamptz
+}
+
+entity "notifications" as notifications {
+  * id : bigint <<PK>>
+  --
+  user_id : bigint <<FK>>
+  kind : varchar(40)
+  message : text
+  payload : jsonb
+  read_at : timestamptz
+  created_at : timestamptz
+}
+
+users ||--o{ groups : creates
+users ||--o{ memberships : joins
+groups ||--o{ memberships : has
+groups ||--o{ group_pickup_days : meets_on
+groups ||--o{ harvest_lists : hosts
+memberships ||--o{ harvest_lists : producer_offers
+catalog_products ||--o{ harvest_list_items : supplies
+harvest_lists ||--o{ harvest_list_items : contains
+harvest_lists ||--o{ orders : receives
+memberships ||--o{ orders : consumer_places
+orders ||--o{ order_items : contains
+harvest_list_items ||--o{ order_items : ordered_as
+orders ||--o| delivery_codes : has
+users ||--o{ notifications : receives
+
+@enduml
