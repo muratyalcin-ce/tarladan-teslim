@@ -117,6 +117,8 @@ pyproject.toml, uv.lock          bağımlılıklar ve kilitli sürümler
 
 ## Veri modeli (taslak)
 
+Ayrıntılı çizim: [genel bakış](docs/diagrams/er-diagram-overview.svg) · [ayrıntılı](docs/diagrams/er-diagram-detailed.svg)
+
 Bu taslak her artımda migration ile güncellenir. Ayrıntılı kurallar için bu dosyanın "İş kuralları" bölümü geçerlidir.
 
 ```mermaid

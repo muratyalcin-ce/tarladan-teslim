@@ -16,6 +16,14 @@ Gazi Üniversitesi Teknoloji Fakültesi, Bilgisayar Mühendisliği - BMT-315 Yaz
 - [PROJECT.md](PROJECT.md): amaç, use-case'ler, iş kuralları, kapsam, teknoloji, kararlar
 - [TODO.md](TODO.md): fazlara ve haftalara bölünmüş yapılacaklar
 
+## Dokümantasyon ve görseller
+
+- [ER diyagramı — genel bakış](docs/diagrams/er-diagram-overview.svg) ([PNG](docs/diagrams/er-diagram-overview.png), [PDF](docs/diagrams/er-diagram-overview.pdf))
+- [ER diyagramı — ayrıntılı](docs/diagrams/er-diagram-detailed.svg) ([PNG](docs/diagrams/er-diagram-detailed.png), [PDF](docs/diagrams/er-diagram-detailed.pdf))
+- [Diyagram kaynakları ve yeniden üretme](docs/diagrams/README.md)
+- [Ekran görüntüleri](docs/screenshots/README.md): README ve rapor görselleri burada tutulur
+- [Dokümantasyon indeksi](docs/README.md)
+
 ## Ekip
 
 | Üye | Rol |
