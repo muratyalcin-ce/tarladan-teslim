@@ -23,6 +23,8 @@ RUN groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid app --no-create-home app
 
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
+COPY --chown=app:app alembic.ini ./
+COPY --chown=app:app migrations ./migrations
 COPY --chown=app:app app ./app
 
 ENV PATH="/app/.venv/bin:$PATH" \

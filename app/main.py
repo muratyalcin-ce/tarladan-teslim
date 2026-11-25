@@ -6,10 +6,10 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from sqlalchemy import text
 
 from app.db import engine
+from app.templating import render
 
 logger = logging.getLogger(__name__)
 
@@ -26,21 +26,15 @@ app = FastAPI(title="Tarladan Teslim", lifespan=lifespan)
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
-templates = Jinja2Templates(directory=BASE_DIR / "templates")
-
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse(
-        request,
-        "index.html",
-        {"app_name": "Tarladan Teslim"},
-    )
+    return render(request, "index.html")
 
 
 @app.get("/hello", response_class=HTMLResponse)
 async def hello(request: Request, name: str = "world") -> HTMLResponse:
-    return templates.TemplateResponse(
+    return render(
         request,
         "partials/greeting.html",
         {"name": name.strip() or "world"},

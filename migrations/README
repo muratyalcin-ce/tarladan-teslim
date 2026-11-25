@@ -1,0 +1,21 @@
+# Veritabanı migration'ları
+
+Şema yönetimi Alembic ile yapılır. Uygulama içinde `create_all()` çağrılmaz.
+
+```bash
+# Uygula
+uv run alembic upgrade head
+
+# Yeni migration üret (model değişikliğinden sonra)
+uv run alembic revision --autogenerate -m "açıklama"
+
+# Durum
+uv run alembic current
+```
+
+Üretilen dosyayı mutlaka incele: yeniden adlandırmalar drop/create olarak
+algılanır. Uygulanmış bir revision sonradan değiştirilmez; yeni revision eklenir.
+Model değişikliği ve migration aynı commit'te yer alır.
+
+`DATABASE_URL` ortam değişkeninden okunur (Docker içinde `db:5432`, host'tan
+çalışırken `localhost:5433`).
