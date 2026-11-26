@@ -80,6 +80,24 @@ certbot-www/           ACME doğrulama dosyaları (git dışında)
 Canlı komut, ilk sertifika alındıktan sonra kullanılır; ilk kurulum adımları
 aşağıdadır.
 
+## Ortam değişkenleri
+
+`.env.example` dosyasını `.env` olarak kopyala ve en azından
+`POSTGRES_PASSWORD`, `SESSION_SECRET` ve `DATABASE_URL` değerlerini düzenle.
+
+Oturum imzası için tahmin edilemez bir anahtar üret:
+
+```bash
+openssl rand -hex 32
+```
+
+Bu değeri `SESSION_SECRET` olarak kullan. En az 32 karakter olmalıdır; eksikse
+uygulama açılmaz.
+
+- Geliştirmede `SESSION_COOKIE_SECURE=false`.
+- Canlıda nginx TLS sonlandırdığı için `SESSION_COOKIE_SECURE=true` kullan.
+- `.env` gitignore'dadır; anahtarları depoya ekleme.
+
 ## Yerelde uv ile çalıştırma
 
 Gerekenler: Python 3.13, [uv](https://docs.astral.sh/uv/getting-started/installation/) ve çalışan bir
@@ -174,7 +192,8 @@ systemd servisi gerekmez.
 - Sunucu güvenlik duvarı: TCP `80` ve `443` izinleri.
 - Port `80` kalıcı olarak açık kalmalıdır. Sertifika yenileme için HTTP-01
   doğrulaması kullanır.
-- `.env` içinde güçlü bir `POSTGRES_PASSWORD` bulunmalı.
+- `.env` içinde güçlü bir `POSTGRES_PASSWORD` ve `SESSION_SECRET` bulunmalı;
+  `SESSION_COOKIE_SECURE=true` ayarlanmalı.
 - Docker Compose `2.24` veya üzeri 
 
 Önce `nginx/prod.conf` içindeki `example.com` ve `www.example.com` değerlerini

@@ -6,6 +6,8 @@ services:
     environment:
       FORWARDED_ALLOW_IPS: "*"
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
     expose:
       - "8000"
     init: true
