@@ -7,6 +7,7 @@ os.environ.setdefault(
         "postgresql+psycopg://tarladan:devpassword@localhost:5433/tarladan_test",
     ),
 )
+os.environ.setdefault("SESSION_SECRET", "test-session-secret-" + "x" * 32)
 
 import pytest
 from fastapi.testclient import TestClient

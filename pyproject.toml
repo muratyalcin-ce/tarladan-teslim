@@ -6,10 +6,14 @@ readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.20.1",
+    "email-validator>=2.4.0",
     "fastapi",
+    "itsdangerous>=2.2.0",
     "jinja2",
     "psycopg[binary]>=3.3.6",
+    "pwdlib[argon2]>=0.4.2",
     "pydantic-settings>=2.16.2",
+    "python-multipart>=0.0.34",
     "sqlalchemy[asyncio]>=2.1.6",
     "uvicorn[standard]",
 ]
