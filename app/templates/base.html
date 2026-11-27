@@ -15,7 +15,7 @@
       <div class="site-header__inner">
         <a class="brand" href="/">{{ app_name }}</a>
         <nav class="site-nav" aria-label="Ana menü">
-          <a href="/" aria-current="page">Ana Sayfa</a>
+          <a href="/"{% if request.url.path == "/" %} aria-current="page"{% endif %}>Ana Sayfa</a>
         </nav>
       </div>
     </header>
