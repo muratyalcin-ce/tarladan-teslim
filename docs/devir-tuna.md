@@ -1,16 +1,15 @@
 # Devir notu — Tuna
-
-Tarih: 27.11.2026  Branch: tuna/frontend  Görev: Hazırlık (CLAUDE.md + devir notu)
-
+Tarih: 27.11.2026  Branch: tuna/frontend  Görev: [FE] Kayıt ve giriş ekranları
 Bu oturumda biten:
-- tuna/frontend branch'i açıldı ve push'landı; CLAUDE.md ve bu dosya eklendi.
+- auth/register.html, auth/login.html, form stilleri, testler; base.html'de aria-current düzeltmesi.
+- main.py'ye yalnızca GET /register ve GET /login eklendi; PROJECT.md'ye K-013, TODO.md'de madde [x].
 Yarım kalan (dosya ve tam olarak nerede):
-- Yok.
+- Görevde yok. Butonlar bilerek type="button"; POST görevinde type="submit" + CSRF + tests/test_auth_pages.py güncellemesi.
 Nasıl denedim, sonuç:
-- Kod yok; deneme gerekmedi.
+- test_auth_pages.py 7/7 geçti; ruff check ve format --check temiz.
+- Tarayıcıda iki sayfa açıldı: 360px'te taşma yok, Tab sırası doğru, Enter adresi değiştirmiyor.
 Bilinen sorunlar / denenip işe yaramayanlar:
-- PROJECT.md uzun olabilir (~16 KB); 150 satır sınırı kontrol edilecek.
+- test_readyz çalıştırılmadı (laptopta Docker yok).
 Sonraki oturumun ilk işi:
-- Kayıt ve giriş ekranları: auth/register.html, auth/login.html (base.html'i genişleterek).
-Açık soru (ekibe veya bana):
-- Kayıt/giriş için endpoint'ler ve veri alanları Yunus'la netleşti mi?
+- [FE] KVKK aydınlatma sayfası + kayıt formunda bağlantısı
+Açık soru (ekibe veya bana): Alan adları (display_name, email, password, password_confirm) Yunus'la teyit edilecek.

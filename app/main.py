@@ -32,6 +32,16 @@ async def index(request: Request) -> HTMLResponse:
     return render(request, "index.html")
 
 
+@app.get("/register", response_class=HTMLResponse)
+async def register_page(request: Request) -> HTMLResponse:
+    return render(request, "auth/register.html")
+
+
+@app.get("/login", response_class=HTMLResponse)
+async def login_page(request: Request) -> HTMLResponse:
+    return render(request, "auth/login.html")
+
+
 @app.get("/hello", response_class=HTMLResponse)
 async def hello(request: Request, name: str = "world") -> HTMLResponse:
     return render(

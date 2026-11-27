@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}Giriş Yap · {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="auth">
+    <h1>Giriş yap</h1>
+    <p class="lede">E-posta adresiniz ve parolanızla devam edin.</p>
+
+    {# POST işleme eklenene kadar buton type="button": form gönderilmez. #}
+    <form class="auth-form" method="post" action="/login">
+      <div class="auth-form__field">
+        <label for="email">E-posta</label>
+        <input id="email" name="email" type="email" autocomplete="email" required>
+      </div>
+
+      <div class="auth-form__field">
+        <label for="password">Parola</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+      </div>
+
+      <button type="button">Giriş yap</button>
+    </form>
+
+    <p class="auth__switch">Hesabınız yok mu? <a href="/register">Kayıt olun</a></p>
+  </div>
+{% endblock %}

@@ -112,7 +112,7 @@ pyproject.toml, uv.lock          bağımlılıklar ve kilitli sürümler
 - Veritabanı erişimi async SQLAlchemy + psycopg ile. Yeni kod bu düzene uyar.
 - Alembic baseline migration'ı vardır (`0001`); ilk gerçek tablolar Increment 1'de eklenecektir.
 - htmx depoda (app/static) duruyor. CDN bağlantısı eklenmez.
-- Mevcut uç noktalar: `/`, `/hello` (htmx örneği), `/healthz`, `/readyz`, `/nginx-health`.
+- Mevcut uç noktalar: `/`, `GET /register` ve `GET /login` (yalnızca görünüm, POST yok), `/hello` (htmx örneği), `/healthz`, `/readyz`, `/nginx-health`.
 - Test ve migration komutları README.md'dedir.
 
 ## Veri modeli (taslak)
@@ -217,6 +217,7 @@ Her form POST'u CSRF korumalıdır; htmx parçaları yalnızca yetkili kullanıc
 - İş kuralları ya da kararlarla çelişen bir istek gelirse uygulamadan önce çelişkiyi söyle.
 
 ## Kararlar (yeni karar EN ÜSTE eklenecektir, eski kararlar silinmez, "yerine geçti" diye işaretlenmesi gerekir)
+- K-013 - 27.11.2026 - Tuna'nın CLAUDE.md ve docs/devir-tuna.md dosyaları onun branch'i üzerinden main'e girer (Murat onayladı); diğer üyeler bu dosyaları düzenlemez.
 - K-012 - 25.11.2026 - Şema yönetimi Alembic ile yapılacaktır. 
 - K-011 - 25.11.2026 - Kod tanımlayıcıları ve URL yolları İngilizce, arayüz metinleri Türkçe. (Önceki açık karar kapatıldı)
 - K-010 - 25.11.2026 - Biçimlendirme ve lint için ruff kullanılır (`ruff format`, `ruff check`). (Önceki açık karar kapatıldı)

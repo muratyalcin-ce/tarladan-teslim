@@ -34,7 +34,7 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 - [ ] [DB/Test] Modeller: Kullanıcı, Grup (teslim noktası, teslim günleri, alma süresi), Üyelik (rol, durum)
 - [ ] [BE] Kayıt, giriş, çıkış: parola özeti, 30 günlük oturum çerezi (K-008), art arda hatalı giriş sınırı
 - [ ] [BE] Rol ve üyelik denetimi (her istekte) + yetki testleri
-- [ ] [FE] Kayıt ve giriş ekranları
+- [x] [FE] Kayıt ve giriş ekranları
 - [ ] [FE] KVKK aydınlatma sayfası + kayıt formunda bağlantısı
 - [ ] [BE] UC1 Grup Oluştur: teslim noktası, haftalık 2-3 teslim günü, alma süresi (en çok 7 gün)
 - [ ] [FE] UC1 Grup oluşturma ve grup ayarları ekranı
