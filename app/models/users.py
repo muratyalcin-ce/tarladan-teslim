@@ -18,9 +18,7 @@ from app.models.base import Base
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (
-        CheckConstraint("email = lower(email)", name="ck_users_email_lower"),
-    )
+    __table_args__ = (CheckConstraint("email = lower(email)", name="ck_users_email_lower"),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False)
