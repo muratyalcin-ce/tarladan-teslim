@@ -54,6 +54,8 @@ app/
   static/              CSS ve depoya gömülü htmx
 migrations/            Alembic migration zinciri
 tests/                 pytest testleri
+Makefile               kısa geliştirme komutları
+scripts/               migration ve test yardımcıları
 nginx/
   Dockerfile           nginx imajı
   conf.d/default.conf  geliştirme ters proxy ayarı (HTTP)
@@ -141,31 +143,40 @@ etkindir.
 ancak bu işlem bittikten sonra başlar. `docker compose ps -a` içinde `migrate`
 servisinin `Exited (0)` olması normaldir.
 
-Yeni migration:
+Kısa komutlar (kabukta `export` gerekmez):
+
+| Komut | Ne yapar |
+|---|---|
+| `make migrate` | Geliştirme veritabanına bekleyen migration'ları uygular |
+| `make revision m="..."` | Model değişikliğinden migration üretir ve dev DB'ye uygular |
+| `make test` | Test veritabanını oluşturur, migration'ları uygular, pytest çalıştırır |
+| `make prod-up` | Canlı Compose dosyalarıyla derler, başlatır ve migration'ı çalıştırır |
+| `make prod-migrate` | Canlı veritabanına yalnızca migration uygular |
+
+Örnekler:
 
 ```bash
-uv run alembic revision --autogenerate -m "add users"
+make revision m="add groups"
 # migrations/versions/... dosyasını incele, gerekirse düzelt
-uv run alembic upgrade head
+
+make migrate
+make test
+```
+
+`make test` ek pytest argümanlarını kabul eder:
+
+```bash
+make test ARGS="-k auth"
 ```
 
 Model değişikliği ile migration dosyası aynı commit'te olmalıdır. Uygulanmış bir
 migration dosyası sonradan düzenlenmez; yeni revision eklenir.
 
-Test veritabanı (ilk kez):
-
-```bash
-docker compose up -d db
-docker compose exec db sh -c 'createdb -U "$POSTGRES_USER" tarladan_test' || true
-
-set -a
-. ./.env
-set +a
-export DATABASE_URL="postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:${POSTGRES_PORT:-5433}/tarladan_test"
-
-uv run alembic upgrade head
-uv run pytest
-```
+Script'ler `.env` dosyasını yalnızca kendi içinde okur; Compose'a `db:5432`,
+host'dan çalışan Alembic/pytest komutlarına `localhost:5433` URL'sini kendileri
+verir. Bu yüzden `export DATABASE_URL=...` yapılmamalıdır. `make test` test
+veritabanını (`TEST_DB_NAME`, varsayılan `tarladan_test`) yoksa otomatik
+oluşturur.
 
 Kod kontrolü:
 
@@ -175,7 +186,7 @@ uv run ruff format --check .
 ```
 
 GitHub Actions her PR'da lint, migration ve pytest çalıştırır. Testler CI'da
-geçici bir `postgres:18.6-alpine` servisine karşı çalışır. yerelde dev
+geçici bir `postgres:18.6-alpine` servisine karşı çalışır; yerelde dev
 veritabanına dokunulmaz.
 
 ## Canlı ortam (Oracle + Let's Encrypt)
