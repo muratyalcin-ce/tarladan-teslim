@@ -9,7 +9,7 @@ from app.security import hash_password, normalize_email
 async def create_user(
     session: AsyncSession,
     *,
-    email: str = "ornek@tarladan.test",
+    email: str = "ornek@example.com",
     display_name: str = "Örnek Kullanıcı",
     password: str = "GucluParola123!",
     is_active: bool = True,

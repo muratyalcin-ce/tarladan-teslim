@@ -17,11 +17,10 @@ from app.config import get_settings
 from app.main import BASE_DIR
 from app.models.users import User
 from app.routers import auth_router
-from app.security import verify_password
+from app.security import MAX_PASSWORD_LENGTH, verify_password
 from app.services.auth import (
     DUPLICATE_EMAIL_MESSAGE,
     MAX_DISPLAY_NAME_LENGTH,
-    MAX_PASSWORD_LENGTH,
     register_user,
 )
 from app.session import SESSION_COOKIE_NAME, SESSION_MAX_AGE_SECONDS, configure_session_middleware
@@ -53,6 +52,15 @@ async def test_get_register_contains_csrf_kvkk_and_submit_button(async_client):
     assert '<button type="submit">' in response.text
     assert 'name="kvkk_accepted"' in response.text
     assert 'href="/kvkk"' in response.text
+    assert 'minlength="12"' in response.text
+    assert "büyük/küçük harf, rakam ve özel karakter" in response.text
+
+
+async def test_footer_links_to_kvkk(async_client):
+    response = await async_client.get("/")
+
+    assert '<a href="/kvkk"' in response.text
+    assert "KVKK Aydınlatma Metni" in response.text
 
 
 async def test_get_kvkk_page_renders_disclosure(async_client):
@@ -62,6 +70,7 @@ async def test_get_kvkk_page_renders_disclosure(async_client):
     assert "KVKK Aydınlatma Metni" in response.text
     assert "6698" in response.text
     assert "30 gün" in response.text
+    assert "Veri Sorumlusu" in response.text
 
 
 async def test_register_success_creates_user_sets_session_and_redirects(
@@ -76,7 +85,7 @@ async def test_register_success_creates_user_sets_session_and_redirects(
         "/register",
         data={
             "display_name": "  Ayşe   Yılmaz  ",
-            "email": "  Ayse.Yilmaz@Tarladan.TEST ",
+            "email": "  Ayse.Yilmaz@Example.com ",
             "password": "GucluParola123!",
             "password_confirm": "GucluParola123!",
             "kvkk_accepted": "1",
@@ -98,7 +107,7 @@ async def test_register_success_creates_user_sets_session_and_redirects(
     assert morsel["samesite"].lower() == "lax"
     assert int(morsel["max-age"]) == SESSION_MAX_AGE_SECONDS
 
-    result = await db_session.execute(select(User).where(User.email == "ayse.yilmaz@tarladan.test"))
+    result = await db_session.execute(select(User).where(User.email == "ayse.yilmaz@example.com"))
     user = result.scalar_one()
     assert user.display_name == "Ayşe Yılmaz"
     assert user.is_active is True
@@ -127,7 +136,7 @@ async def test_register_end_to_end_nav_logout_and_relogin(async_client):
         "/register",
         data={
             "display_name": "Ayşe Yılmaz",
-            "email": "ayse@tarladan.test",
+            "email": "ayse@example.com",
             "password": "GucluParola123!",
             "password_confirm": "GucluParola123!",
             "kvkk_accepted": "1",
@@ -141,7 +150,7 @@ async def test_register_end_to_end_nav_logout_and_relogin(async_client):
     assert home.status_code == 200
     assert 'class="user-menu"' in home.text
     assert "Ayşe Yılmaz" in home.text
-    assert "ayse@tarladan.test" in home.text
+    assert "ayse@example.com" in home.text
     assert '<span class="avatar" aria-hidden="true">AY</span>' in home.text
     assert 'href="/login"' not in home.text
     assert 'href="/register"' not in home.text
@@ -158,7 +167,7 @@ async def test_register_end_to_end_nav_logout_and_relogin(async_client):
     login_resp = await async_client.post(
         "/login",
         data={
-            "email": "ayse@tarladan.test",
+            "email": "ayse@example.com",
             "password": "GucluParola123!",
             "csrf_token": login_csrf,
         },
@@ -179,7 +188,7 @@ async def test_register_rotates_previous_session_on_success(async_client):
         "/register",
         data={
             "display_name": "Deniz Kaya",
-            "email": "deniz@tarladan.test",
+            "email": "deniz@example.com",
             "password": "GucluParola123!",
             "password_confirm": "GucluParola123!",
             "kvkk_accepted": "1",
@@ -204,7 +213,7 @@ async def test_register_rejects_missing_or_invalid_csrf(async_client, db_session
         "/register",
         data={
             "display_name": "CSRF Kullanıcısı",
-            "email": "csrf@tarladan.test",
+            "email": "csrf@example.com",
             "password": "GizliParola123!",
             "password_confirm": "GizliParola123!",
             "kvkk_accepted": "1",
@@ -213,14 +222,14 @@ async def test_register_rejects_missing_or_invalid_csrf(async_client, db_session
     assert missing_csrf.status_code == 403
     assert missing_csrf.headers["cache-control"] == "no-store"
     assert 'value="CSRF Kullanıcısı"' in missing_csrf.text
-    assert 'value="csrf@tarladan.test"' in missing_csrf.text
+    assert 'value="csrf@example.com"' in missing_csrf.text
     assert "GizliParola123!" not in missing_csrf.text
 
     invalid_csrf = await async_client.post(
         "/register",
         data={
             "display_name": "CSRF Kullanıcısı",
-            "email": "csrf@tarladan.test",
+            "email": "csrf@example.com",
             "password": "GizliParola123!",
             "password_confirm": "GizliParola123!",
             "kvkk_accepted": "1",
@@ -236,14 +245,14 @@ async def test_register_duplicate_email_returns_409_case_insensitively(
     async_client,
     db_session,
 ):
-    await create_user(db_session, email="ali@tarladan.test")
+    await create_user(db_session, email="ali@example.com")
     csrf = _extract_csrf((await async_client.get("/register")).text)
 
     response = await async_client.post(
         "/register",
         data={
             "display_name": "Yeni Ali",
-            "email": "  ALI@Tarladan.TEST ",
+            "email": "  ALI@Example.com ",
             "password": "YeniParola123!",
             "password_confirm": "YeniParola123!",
             "kvkk_accepted": "1",
@@ -255,7 +264,7 @@ async def test_register_duplicate_email_returns_409_case_insensitively(
     assert response.headers["cache-control"] == "no-store"
     assert DUPLICATE_EMAIL_MESSAGE in response.text
     assert 'value="Yeni Ali"' in response.text
-    assert 'value="ALI@Tarladan.TEST"' in response.text
+    assert 'value="ALI@Example.com"' in response.text
     assert "YeniParola123!" not in response.text
     assert await _count_users(db_session) == 1
 
@@ -275,7 +284,7 @@ async def test_register_handles_unique_constraint_race_condition(monkeypatch, db
     result = await register_user(
         db_session,
         display_name="Eşzamanlı Kullanıcı",
-        email="race@tarladan.test",
+        email="race@example.com",
         password="GucluParola123!",
         password_confirm="GucluParola123!",
         kvkk_accepted=True,
@@ -298,7 +307,23 @@ async def test_register_handles_unique_constraint_race_condition(monkeypatch, db
         ({"email": "   "}, "E-posta adresi zorunludur."),
         ({"email": "gecersiz-eposta"}, "Geçerli bir e-posta adresi girin."),
         ({"password": "", "password_confirm": ""}, "Parola zorunludur."),
-        ({"password": "Kisa123", "password_confirm": "Kisa123"}, "Parola en az 8 karakter"),
+        ({"password": "Kisa123", "password_confirm": "Kisa123"}, "Parola en az 12 karakter"),
+        (
+            {"password": "gucluparola123!", "password_confirm": "gucluparola123!"},
+            "Parola en az bir büyük harf içermelidir.",
+        ),
+        (
+            {"password": "GUCLUPAROLA123!", "password_confirm": "GUCLUPAROLA123!"},
+            "Parola en az bir küçük harf içermelidir.",
+        ),
+        (
+            {"password": "GucluParola!", "password_confirm": "GucluParola!"},
+            "Parola en az bir rakam içermelidir.",
+        ),
+        (
+            {"password": "GucluParola123", "password_confirm": "GucluParola123"},
+            "Parola en az bir özel karakter içermelidir.",
+        ),
         (
             {
                 "password": "P" * (MAX_PASSWORD_LENGTH + 1),
@@ -321,7 +346,7 @@ async def test_register_validation_errors_return_422_without_creating_user(
     csrf = _extract_csrf((await async_client.get("/register")).text)
     payload = {
         "display_name": "Geçerli İsim",
-        "email": "gecerli@tarladan.test",
+        "email": "gecerli@example.com",
         "password": "GucluParola123!",
         "password_confirm": "GucluParola123!",
         "kvkk_accepted": "1",
@@ -349,7 +374,7 @@ async def test_register_preserves_safe_fields_and_never_echoes_passwords_on_erro
         "/register",
         data={
             "display_name": "Zeynep Demir",
-            "email": "zeynep@tarladan.test",
+            "email": "zeynep@example.com",
             "password": "BirinciParola123!",
             "password_confirm": "IkinciParola456!",
             "kvkk_accepted": "1",
@@ -359,7 +384,7 @@ async def test_register_preserves_safe_fields_and_never_echoes_passwords_on_erro
 
     assert response.status_code == 422
     assert 'value="Zeynep Demir"' in response.text
-    assert 'value="zeynep@tarladan.test"' in response.text
+    assert 'value="zeynep@example.com"' in response.text
     assert "checked" in response.text
     assert "BirinciParola123!" not in response.text
     assert "IkinciParola456!" not in response.text
@@ -381,7 +406,7 @@ async def test_register_session_cookie_marks_secure_when_enabled(monkeypatch):
                 "/register",
                 data={
                     "display_name": "Canlı Kullanıcı",
-                    "email": "prod-kayit@tarladan.test",
+                    "email": "prod-kayit@example.com",
                     "password": "DogruParola123!",
                     "password_confirm": "DogruParola123!",
                     "kvkk_accepted": "1",

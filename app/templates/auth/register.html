@@ -58,13 +58,15 @@
           name="password"
           type="password"
           autocomplete="new-password"
-          minlength="8"
+          minlength="12"
           maxlength="128"
           aria-describedby="password-hint{% if errors.get('password') %} password-error{% endif %}"
           {% if errors.get('password') %}aria-invalid="true"{% endif %}
           required
         >
-        <p id="password-hint" class="auth-form__hint">En az 8 karakter olmalıdır.</p>
+        <p id="password-hint" class="auth-form__hint">
+          En az 12 karakter; büyük/küçük harf, rakam ve özel karakter içermelidir.
+        </p>
         {% if errors.get('password') %}
           <p id="password-error" class="auth-form__error">{{ errors['password'] }}</p>
         {% endif %}
@@ -77,7 +79,7 @@
           name="password_confirm"
           type="password"
           autocomplete="new-password"
-          minlength="8"
+          minlength="12"
           maxlength="128"
           {% if errors.get('password_confirm') %}aria-invalid="true" aria-describedby="password_confirm-error"{% endif %}
           required

@@ -7,7 +7,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.users import User
-from app.security import hash_password, normalize_email, verify_password
+from app.security import (
+    hash_password,
+    normalize_email,
+    password_policy_errors,
+    verify_password,
+)
 
 INVALID_CREDENTIALS_MESSAGE = "E-posta veya parola hatalı."
 DUPLICATE_EMAIL_MESSAGE = "Bu e-posta adresiyle zaten bir hesap kayıtlı."
@@ -17,8 +22,6 @@ LOCKOUT_DURATION = timedelta(minutes=15)
 MIN_DISPLAY_NAME_LENGTH = 2
 MAX_DISPLAY_NAME_LENGTH = 120
 MAX_EMAIL_LENGTH = 320
-MIN_PASSWORD_LENGTH = 8
-MAX_PASSWORD_LENGTH = 128
 
 # Computed once so non-existent, inactive, or locked accounts still spend password-hash time.
 _DUMMY_PASSWORD_HASH = hash_password("tarladan-teslim-dummy-password")
@@ -68,7 +71,6 @@ async def register_user(
             email_info = validate_email(
                 raw_email,
                 check_deliverability=False,
-                test_environment=True,
             )
             normalized_email = normalize_email(email_info.normalized)
         except EmailNotValidError:
@@ -77,12 +79,9 @@ async def register_user(
             if len(normalized_email) > MAX_EMAIL_LENGTH:
                 field_errors["email"] = "Geçerli bir e-posta adresi girin."
 
-    if not password:
-        field_errors["password"] = "Parola zorunludur."
-    elif len(password) < MIN_PASSWORD_LENGTH:
-        field_errors["password"] = f"Parola en az {MIN_PASSWORD_LENGTH} karakter olmalıdır."
-    elif len(password) > MAX_PASSWORD_LENGTH:
-        field_errors["password"] = f"Parola en fazla {MAX_PASSWORD_LENGTH} karakter olabilir."
+    password_errors = password_policy_errors(password)
+    if password_errors:
+        field_errors["password"] = " ".join(password_errors)
 
     if not password_confirm:
         field_errors["password_confirm"] = "Parola tekrarı zorunludur."
