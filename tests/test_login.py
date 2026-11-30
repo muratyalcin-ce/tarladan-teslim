@@ -39,7 +39,7 @@ async def test_get_login_contains_csrf_and_submit_button(async_client):
 async def test_login_success_sets_session_cookie_and_redirects(async_client, db_session):
     user = await create_user(
         db_session,
-        email="Tuketici@Tarladan.test",
+        email="Tuketici@Example.com",
         password="DogruParola123!",
     )
 
@@ -49,7 +49,7 @@ async def test_login_success_sets_session_cookie_and_redirects(async_client, db_
     post_resp = await async_client.post(
         "/login",
         data={
-            "email": "  tuketici@tarladan.test ",
+            "email": "  tuketici@example.com ",
             "password": "DogruParola123!",
             "csrf_token": csrf,
         },
@@ -78,7 +78,7 @@ async def test_login_success_sets_session_cookie_and_redirects(async_client, db_
 
 
 async def test_login_rotates_previous_session_on_success(async_client, db_session):
-    user = await create_user(db_session, email="rotasyon@tarladan.test", password="Parola123!")
+    user = await create_user(db_session, email="rotasyon@example.com", password="Parola123!")
 
     get_resp = await async_client.get("/login")
     old_csrf = _extract_csrf(get_resp.text)
@@ -86,7 +86,7 @@ async def test_login_rotates_previous_session_on_success(async_client, db_sessio
     post_resp = await async_client.post(
         "/login",
         data={
-            "email": "rotasyon@tarladan.test",
+            "email": "rotasyon@example.com",
             "password": "Parola123!",
             "csrf_token": old_csrf,
         },
@@ -113,13 +113,13 @@ async def test_login_wrong_password_returns_401_and_preserves_only_email(
     async_client,
     db_session,
 ):
-    await create_user(db_session, email="ali@tarladan.test", password="DogruParola123!")
+    await create_user(db_session, email="ali@example.com", password="DogruParola123!")
     csrf = _extract_csrf((await async_client.get("/login")).text)
 
     response = await async_client.post(
         "/login",
         data={
-            "email": "ali@tarladan.test",
+            "email": "ali@example.com",
             "password": "YanlisParola999!",
             "csrf_token": csrf,
         },
@@ -127,7 +127,7 @@ async def test_login_wrong_password_returns_401_and_preserves_only_email(
 
     assert response.status_code == 401
     assert INVALID_CREDENTIALS_MESSAGE in response.text
-    assert 'value="ali@tarladan.test"' in response.text
+    assert 'value="ali@example.com"' in response.text
     assert "YanlisParola999!" not in response.text
 
 
@@ -137,7 +137,7 @@ async def test_login_unknown_email_returns_same_generic_401_message(async_client
     response = await async_client.post(
         "/login",
         data={
-            "email": "yok@tarladan.test",
+            "email": "yok@example.com",
             "password": "HerhangiBirParola123!",
             "csrf_token": csrf,
         },
@@ -145,7 +145,7 @@ async def test_login_unknown_email_returns_same_generic_401_message(async_client
 
     assert response.status_code == 401
     assert INVALID_CREDENTIALS_MESSAGE in response.text
-    assert 'value="yok@tarladan.test"' in response.text
+    assert 'value="yok@example.com"' in response.text
 
 
 async def test_login_inactive_user_returns_same_generic_401_message(
@@ -154,7 +154,7 @@ async def test_login_inactive_user_returns_same_generic_401_message(
 ):
     await create_user(
         db_session,
-        email="pasif@tarladan.test",
+        email="pasif@example.com",
         password="DogruParola123!",
         is_active=False,
     )
@@ -163,7 +163,7 @@ async def test_login_inactive_user_returns_same_generic_401_message(
     response = await async_client.post(
         "/login",
         data={
-            "email": "pasif@tarladan.test",
+            "email": "pasif@example.com",
             "password": "DogruParola123!",
             "csrf_token": csrf,
         },
@@ -175,19 +175,19 @@ async def test_login_inactive_user_returns_same_generic_401_message(
 
 
 async def test_login_and_logout_reject_missing_or_invalid_csrf(async_client, db_session):
-    await create_user(db_session, email="csrf@tarladan.test", password="DogruParola123!")
+    await create_user(db_session, email="csrf@example.com", password="DogruParola123!")
     await async_client.get("/login")
 
     missing_csrf_login = await async_client.post(
         "/login",
-        data={"email": "csrf@tarladan.test", "password": "DogruParola123!"},
+        data={"email": "csrf@example.com", "password": "DogruParola123!"},
     )
     assert missing_csrf_login.status_code == 403
 
     invalid_csrf_login = await async_client.post(
         "/login",
         data={
-            "email": "csrf@tarladan.test",
+            "email": "csrf@example.com",
             "password": "DogruParola123!",
             "csrf_token": "gecersiz-token",
         },
@@ -205,13 +205,13 @@ async def test_login_and_logout_reject_missing_or_invalid_csrf(async_client, db_
 
 
 async def test_logout_clears_session_and_redirects_home(async_client, db_session):
-    await create_user(db_session, email="cikis@tarladan.test", password="DogruParola123!")
+    await create_user(db_session, email="cikis@example.com", password="DogruParola123!")
 
     login_csrf = _extract_csrf((await async_client.get("/login")).text)
     login_resp = await async_client.post(
         "/login",
         data={
-            "email": "cikis@tarladan.test",
+            "email": "cikis@example.com",
             "password": "DogruParola123!",
             "csrf_token": login_csrf,
         },
@@ -242,14 +242,14 @@ async def test_logout_clears_session_and_redirects_home(async_client, db_session
 
 
 async def test_account_locks_for_15_minutes_after_5_failed_logins(async_client, db_session):
-    user = await create_user(db_session, email="kilit@tarladan.test", password="DogruParola123!")
+    user = await create_user(db_session, email="kilit@example.com", password="DogruParola123!")
     csrf = _extract_csrf((await async_client.get("/login")).text)
 
     for attempt in range(1, MAX_FAILED_LOGIN_ATTEMPTS + 1):
         resp = await async_client.post(
             "/login",
             data={
-                "email": "kilit@tarladan.test",
+                "email": "kilit@example.com",
                 "password": f"Yanlis{attempt}",
                 "csrf_token": csrf,
             },
@@ -267,7 +267,7 @@ async def test_account_locks_for_15_minutes_after_5_failed_logins(async_client, 
     locked_resp = await async_client.post(
         "/login",
         data={
-            "email": "kilit@tarladan.test",
+            "email": "kilit@example.com",
             "password": "DogruParola123!",
             "csrf_token": csrf,
         },
@@ -284,7 +284,7 @@ async def test_successful_login_resets_failed_count_and_expired_lock(
     expired_lock = datetime.now(UTC) - timedelta(minutes=1)
     user = await create_user(
         db_session,
-        email="sifirla@tarladan.test",
+        email="sifirla@example.com",
         password="DogruParola123!",
         failed_login_count=4,
         locked_until=expired_lock,
@@ -294,7 +294,7 @@ async def test_successful_login_resets_failed_count_and_expired_lock(
     resp = await async_client.post(
         "/login",
         data={
-            "email": "sifirla@tarladan.test",
+            "email": "sifirla@example.com",
             "password": "DogruParola123!",
             "csrf_token": csrf,
         },
@@ -316,7 +316,7 @@ async def test_wrong_password_after_expired_lock_resets_counter_and_unlocks(
     expired_lock = datetime.now(UTC) - timedelta(minutes=1)
     user = await create_user(
         db_session,
-        email="suresi-dolmus@tarladan.test",
+        email="suresi-dolmus@example.com",
         password="DogruParola123!",
         failed_login_count=MAX_FAILED_LOGIN_ATTEMPTS,
         locked_until=expired_lock,
@@ -326,7 +326,7 @@ async def test_wrong_password_after_expired_lock_resets_counter_and_unlocks(
     response = await async_client.post(
         "/login",
         data={
-            "email": "suresi-dolmus@tarladan.test",
+            "email": "suresi-dolmus@example.com",
             "password": "YanlisParola123!",
             "csrf_token": csrf,
         },
@@ -346,12 +346,12 @@ async def test_login_page_and_failed_login_are_not_cached(async_client, db_sessi
     assert page.status_code == 200
     assert page.headers["cache-control"] == "no-store"
 
-    await create_user(db_session, email="cache@tarladan.test", password="DogruParola123!")
+    await create_user(db_session, email="cache@example.com", password="DogruParola123!")
     csrf = _extract_csrf(page.text)
     failed = await async_client.post(
         "/login",
         data={
-            "email": "cache@tarladan.test",
+            "email": "cache@example.com",
             "password": "YanlisParola123!",
             "csrf_token": csrf,
         },
@@ -368,7 +368,7 @@ async def test_authenticated_nav_opens_user_menu_and_logout_works(async_client, 
     login_response = await async_client.post(
         "/login",
         data={
-            "email": "ornek@tarladan.test",
+            "email": "ornek@example.com",
             "password": "GucluParola123!",
             "csrf_token": login_csrf,
         },
@@ -404,7 +404,7 @@ async def test_authenticated_nav_opens_user_menu_and_logout_works(async_client, 
 
 
 async def test_session_cookie_marks_secure_when_enabled(monkeypatch, db_session):
-    await create_user(db_session, email="prod@tarladan.test", password="DogruParola123!")
+    await create_user(db_session, email="prod@example.com", password="DogruParola123!")
 
     monkeypatch.setenv("SESSION_COOKIE_SECURE", "true")
     get_settings.cache_clear()
@@ -420,7 +420,7 @@ async def test_session_cookie_marks_secure_when_enabled(monkeypatch, db_session)
             resp = await client.post(
                 "/login",
                 data={
-                    "email": "prod@tarladan.test",
+                    "email": "prod@example.com",
                     "password": "DogruParola123!",
                     "csrf_token": csrf,
                 },
