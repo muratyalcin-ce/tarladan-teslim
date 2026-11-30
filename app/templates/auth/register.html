@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "partials/password_toggle.html" import password_toggle %}
 
 {% block title %}Kayıt Ol · {{ app_name }}{% endblock %}
 
@@ -53,19 +54,22 @@
 
       <div class="auth-form__field">
         <label for="password">Parola</label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autocomplete="new-password"
-          minlength="12"
-          maxlength="128"
-          aria-describedby="password-hint{% if errors.get('password') %} password-error{% endif %}"
-          {% if errors.get('password') %}aria-invalid="true"{% endif %}
-          required
-        >
+        <div class="password-field{% if errors.get('password') %} password-field--invalid{% endif %}">
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autocomplete="new-password"
+            minlength="12"
+            maxlength="128"
+            aria-describedby="password-hint{% if errors.get('password') %} password-error{% endif %}"
+            {% if errors.get('password') %}aria-invalid="true"{% endif %}
+            required
+          >
+          {{ password_toggle("password") }}
+        </div>
         <p id="password-hint" class="auth-form__hint">
-          En az 12 karakter; büyük/küçük harf, rakam ve özel karakter içermelidir.
+          Parolanız en az 12 karakter uzunluğunda olmalıdır, büyük/küçük harf, rakam ve özel karakter içermelidir.
         </p>
         {% if errors.get('password') %}
           <p id="password-error" class="auth-form__error">{{ errors['password'] }}</p>
@@ -74,16 +78,19 @@
 
       <div class="auth-form__field">
         <label for="password_confirm">Parola (tekrar)</label>
-        <input
-          id="password_confirm"
-          name="password_confirm"
-          type="password"
-          autocomplete="new-password"
-          minlength="12"
-          maxlength="128"
-          {% if errors.get('password_confirm') %}aria-invalid="true" aria-describedby="password_confirm-error"{% endif %}
-          required
-        >
+        <div class="password-field{% if errors.get('password_confirm') %} password-field--invalid{% endif %}">
+          <input
+            id="password_confirm"
+            name="password_confirm"
+            type="password"
+            autocomplete="new-password"
+            minlength="12"
+            maxlength="128"
+            {% if errors.get('password_confirm') %}aria-invalid="true" aria-describedby="password_confirm-error"{% endif %}
+            required
+          >
+          {{ password_toggle("password_confirm") }}
+        </div>
         {% if errors.get('password_confirm') %}
           <p id="password_confirm-error" class="auth-form__error">{{ errors['password_confirm'] }}</p>
         {% endif %}
