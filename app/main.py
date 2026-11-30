@@ -9,6 +9,8 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from app.db import engine
+from app.routers import auth_router
+from app.session import configure_session_middleware
 from app.templating import render
 
 logger = logging.getLogger(__name__)
@@ -23,8 +25,10 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Tarladan Teslim", lifespan=lifespan)
+configure_session_middleware(app)
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+app.include_router(auth_router)
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -35,11 +39,6 @@ async def index(request: Request) -> HTMLResponse:
 @app.get("/register", response_class=HTMLResponse)
 async def register_page(request: Request) -> HTMLResponse:
     return render(request, "auth/register.html")
-
-
-@app.get("/login", response_class=HTMLResponse)
-async def login_page(request: Request) -> HTMLResponse:
-    return render(request, "auth/login.html")
 
 
 @app.get("/hello", response_class=HTMLResponse)

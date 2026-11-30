@@ -217,6 +217,7 @@ Her form POST'u CSRF korumalıdır; htmx parçaları yalnızca yetkili kullanıc
 - İş kuralları ya da kararlarla çelişen bir istek gelirse uygulamadan önce çelişkiyi söyle.
 
 ## Kararlar (yeni karar EN ÜSTE eklenecektir, eski kararlar silinmez, "yerine geçti" diye işaretlenmesi gerekir)
+- K-014 - 30.11.2026 - Giriş güvenliği: Argon2 parola özeti, `tarladan_session` imzalı çerezi (30 gün, HttpOnly, SameSite=Lax, prod'da Secure), POST formlarında CSRF zorunluluğu ve 5 hatalı denemede 15 dakika hesap kilidi. (K-008 ve güvenlik hedefleriyle uyumlu)
 - K-013 - 27.11.2026 - Tuna'nın CLAUDE.md ve docs/devir-tuna.md dosyaları onun branch'i üzerinden main'e girer (Murat onayladı); diğer üyeler bu dosyaları düzenlemez.
 - K-012 - 25.11.2026 - Şema yönetimi Alembic ile yapılacaktır. 
 - K-011 - 25.11.2026 - Kod tanımlayıcıları ve URL yolları İngilizce, arayüz metinleri Türkçe. (Önceki açık karar kapatıldı)
