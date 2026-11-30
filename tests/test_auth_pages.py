@@ -55,3 +55,25 @@ def test_anonymous_nav_shows_auth_links(client):
     assert 'href="/register"' in text
     assert "Çıkış" not in text
     assert 'class="user-menu"' not in text
+
+
+@pytest.mark.parametrize(
+    ("path", "toggle_count"),
+    [("/login", 1), ("/register", 2)],
+)
+def test_password_fields_have_accessible_show_toggle(client, path, toggle_count):
+    text = client.get(path).text
+
+    assert text.count("data-password-toggle") == toggle_count
+    assert text.count('aria-pressed="false"') == toggle_count
+    assert text.count('aria-label="Parolayı göster"') == toggle_count
+    assert text.count("password-toggle__icon--show") == toggle_count
+    assert text.count("password-toggle__icon--hide") == toggle_count
+    assert ">Göster</button>" not in text
+
+
+def test_password_toggle_script_is_served(client):
+    response = client.get("/static/js/password-toggle.js")
+
+    assert response.status_code == 200
+    assert "aria-pressed" in response.text
