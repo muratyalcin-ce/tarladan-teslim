@@ -14,7 +14,11 @@ def test_auth_page_renders_labelled_form(client, path, fields):
 
     assert response.status_code == 200
     assert "İçeriğe geç" in response.text
-    assert re.findall(r'<input[^>]*\sname="([^"]+)"', response.text) == fields
+    input_names = re.findall(r'<input[^>]*\sname="([^"]+)"', response.text)
+    if path == "/login":
+        assert input_names == ["csrf_token", *fields]
+    else:
+        assert input_names == fields
     for field in fields:
         assert f'<label for="{field}">' in response.text
         assert f'id="{field}"' in response.text
@@ -25,13 +29,35 @@ def test_auth_form_cannot_leak_password_into_url(client, path):
     response = client.get(path)
 
     assert f'method="post" action="{path}"' in response.text
-    assert '<button type="button">' in response.text
+    if path == "/login":
+        assert '<button type="submit">' in response.text
+        assert re.search(
+            r'<input[^>]*type="hidden"[^>]*name="csrf_token"',
+            response.text,
+        )
+    else:
+        assert '<button type="button">' in response.text
 
 
-@pytest.mark.parametrize("path", PAGES)
-def test_home_link_is_not_marked_current(client, path):
-    assert 'aria-current="page"' not in client.get(path).text
+@pytest.mark.parametrize(
+    ("path", "label"),
+    [("/login", "Giriş"), ("/register", "Kayıt")],
+)
+def test_auth_link_is_marked_current(client, path, label):
+    text = client.get(path).text
+
+    assert f'<a href="{path}" aria-current="page">{label}</a>' in text
+    assert '<a href="/" aria-current="page">' not in text
 
 
 def test_home_link_is_marked_current_on_index(client):
     assert 'aria-current="page"' in client.get("/").text
+
+
+def test_anonymous_nav_shows_auth_links(client):
+    text = client.get("/").text
+
+    assert 'href="/login"' in text
+    assert 'href="/register"' in text
+    assert "Çıkış" not in text
+    assert 'class="user-menu"' not in text

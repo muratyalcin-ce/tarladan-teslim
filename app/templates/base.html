@@ -16,6 +16,45 @@
         <a class="brand" href="/">{{ app_name }}</a>
         <nav class="site-nav" aria-label="Ana menü">
           <a href="/"{% if request.url.path == "/" %} aria-current="page"{% endif %}>Ana Sayfa</a>
+
+          {% if current_user %}
+            {% set name_parts = current_user.display_name.split() %}
+            {% set initials = (name_parts[0][0] ~ (name_parts[1][0] if name_parts|length > 1 else ""))|upper %}
+            <details class="user-menu">
+              <summary class="user-menu__trigger" aria-label="Kullanıcı menüsü">
+                <span class="avatar" aria-hidden="true">{{ initials }}</span>
+                <span class="user-menu__name">{{ current_user.display_name }}</span>
+                <span class="user-menu__chevron" aria-hidden="true">⌄</span>
+              </summary>
+
+              <div class="user-menu__panel">
+                <div class="user-menu__header">
+                  <strong>{{ current_user.display_name }}</strong>
+                  <span class="user-menu__email">{{ current_user.email }}</span>
+                </div>
+
+                <div class="user-menu__items">
+                  <button type="button" class="user-menu__item" aria-disabled="true">
+                    Profilim <span class="badge">yakında</span>
+                  </button>
+                  <button type="button" class="user-menu__item" aria-disabled="true">
+                    Siparişlerim <span class="badge">yakında</span>
+                  </button>
+                  <button type="button" class="user-menu__item" aria-disabled="true">
+                    Bildirimler <span class="badge">yakında</span>
+                  </button>
+                </div>
+
+                <form class="user-menu__logout" method="post" action="/logout">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button type="submit" class="user-menu__item user-menu__item--logout">Çıkış</button>
+                </form>
+              </div>
+            </details>
+          {% else %}
+            <a href="/login"{% if request.url.path == "/login" %} aria-current="page"{% endif %}>Giriş</a>
+            <a href="/register"{% if request.url.path == "/register" %} aria-current="page"{% endif %}>Kayıt</a>
+          {% endif %}
         </nav>
       </div>
     </header>
