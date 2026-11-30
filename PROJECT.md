@@ -112,7 +112,7 @@ pyproject.toml, uv.lock          bağımlılıklar ve kilitli sürümler
 - Veritabanı erişimi async SQLAlchemy + psycopg ile. Yeni kod bu düzene uyar.
 - Alembic baseline migration'ı vardır (`0001`); ilk gerçek tablolar Increment 1'de eklenecektir.
 - htmx depoda (app/static) duruyor. CDN bağlantısı eklenmez.
-- Mevcut uç noktalar: `/`, `GET /register` ve `GET /login` (yalnızca görünüm, POST yok), `/hello` (htmx örneği), `/healthz`, `/readyz`, `/nginx-health`.
+- Mevcut uç noktalar: `/`, `GET/POST /register`, `GET/POST /login`, `POST /logout`, `GET /kvkk`, `/hello` (htmx örneği), `/healthz`, `/readyz`, `/nginx-health`.
 - Test ve migration komutları README.md'dedir.
 
 ## Veri modeli (taslak)
@@ -217,6 +217,7 @@ Her form POST'u CSRF korumalıdır; htmx parçaları yalnızca yetkili kullanıc
 - İş kuralları ya da kararlarla çelişen bir istek gelirse uygulamadan önce çelişkiyi söyle.
 
 ## Kararlar (yeni karar EN ÜSTE eklenecektir, eski kararlar silinmez, "yerine geçti" diye işaretlenmesi gerekir)
+- K-015 - 30.11.2026 - Kayıt kuralları: `POST /register` CSRF doğrulamalıdır; ad-soyad (2-120 karakter), `email-validator` ile doğrulanan normalize benzersiz e-posta (çakışmada HTTP 409), 8-128 karakter parola + tekrar doğrulaması (Argon2 özeti) ve KVKK aydınlatma onayı (`kvkk_accepted_at` UTC kaydı) zorunludur. Başarılı kayıtta oturum döndürülerek doğrudan 30 günlük oturum başlatılır.
 - K-014 - 30.11.2026 - Giriş güvenliği: Argon2 parola özeti, `tarladan_session` imzalı çerezi (30 gün, HttpOnly, SameSite=Lax, prod'da Secure), POST formlarında CSRF zorunluluğu ve 5 hatalı denemede 15 dakika hesap kilidi. (K-008 ve güvenlik hedefleriyle uyumlu)
 - K-013 - 27.11.2026 - Tuna'nın CLAUDE.md ve docs/devir-tuna.md dosyaları onun branch'i üzerinden main'e girer (Murat onayladı); diğer üyeler bu dosyaları düzenlemez.
 - K-012 - 25.11.2026 - Şema yönetimi Alembic ile yapılacaktır. 

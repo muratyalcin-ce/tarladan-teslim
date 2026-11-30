@@ -3,33 +3,112 @@
 {% block title %}Kayıt Ol · {{ app_name }}{% endblock %}
 
 {% block content %}
+  {% set errors = field_errors | default({}) %}
   <div class="auth">
     <h1>Kayıt ol</h1>
     <p class="lede">Tarladan Teslim hesabınızı oluşturun.</p>
 
-    {# POST işleme eklenene kadar buton type="button": form gönderilmez. #}
+    {% if error %}
+      <div class="flash-stack">
+        <p class="flash flash--error" role="alert">{{ error }}</p>
+      </div>
+    {% endif %}
+
     <form class="auth-form" method="post" action="/register">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
       <div class="auth-form__field">
         <label for="display_name">Ad soyad</label>
-        <input id="display_name" name="display_name" type="text" autocomplete="name" required>
+        <input
+          id="display_name"
+          name="display_name"
+          type="text"
+          autocomplete="name"
+          maxlength="120"
+          value="{{ display_name_value | default('') }}"
+          {% if errors.get('display_name') %}aria-invalid="true" aria-describedby="display_name-error"{% endif %}
+          required
+        >
+        {% if errors.get('display_name') %}
+          <p id="display_name-error" class="auth-form__error">{{ errors['display_name'] }}</p>
+        {% endif %}
       </div>
 
       <div class="auth-form__field">
         <label for="email">E-posta</label>
-        <input id="email" name="email" type="email" autocomplete="email" required>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          autocomplete="email"
+          maxlength="320"
+          value="{{ email_value | default('') }}"
+          {% if errors.get('email') %}aria-invalid="true" aria-describedby="email-error"{% endif %}
+          required
+        >
+        {% if errors.get('email') %}
+          <p id="email-error" class="auth-form__error">{{ errors['email'] }}</p>
+        {% endif %}
       </div>
 
       <div class="auth-form__field">
         <label for="password">Parola</label>
-        <input id="password" name="password" type="password" autocomplete="new-password" required>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          autocomplete="new-password"
+          minlength="8"
+          maxlength="128"
+          aria-describedby="password-hint{% if errors.get('password') %} password-error{% endif %}"
+          {% if errors.get('password') %}aria-invalid="true"{% endif %}
+          required
+        >
+        <p id="password-hint" class="auth-form__hint">En az 8 karakter olmalıdır.</p>
+        {% if errors.get('password') %}
+          <p id="password-error" class="auth-form__error">{{ errors['password'] }}</p>
+        {% endif %}
       </div>
 
       <div class="auth-form__field">
         <label for="password_confirm">Parola (tekrar)</label>
-        <input id="password_confirm" name="password_confirm" type="password" autocomplete="new-password" required>
+        <input
+          id="password_confirm"
+          name="password_confirm"
+          type="password"
+          autocomplete="new-password"
+          minlength="8"
+          maxlength="128"
+          {% if errors.get('password_confirm') %}aria-invalid="true" aria-describedby="password_confirm-error"{% endif %}
+          required
+        >
+        {% if errors.get('password_confirm') %}
+          <p id="password_confirm-error" class="auth-form__error">{{ errors['password_confirm'] }}</p>
+        {% endif %}
       </div>
 
-      <button type="button">Kayıt ol</button>
+      <div class="auth-form__field">
+        <div class="auth-form__checkbox">
+          <input
+            id="kvkk_accepted"
+            name="kvkk_accepted"
+            type="checkbox"
+            value="1"
+            {% if kvkk_accepted %}checked{% endif %}
+            {% if errors.get('kvkk_accepted') %}aria-invalid="true" aria-describedby="kvkk_accepted-error"{% endif %}
+            required
+          >
+          <label for="kvkk_accepted">
+            <a href="/kvkk" target="_blank" rel="noopener noreferrer">KVKK Aydınlatma Metni</a>'ni
+            okudum ve kişisel verilerimin işlenmesini kabul ediyorum.
+          </label>
+        </div>
+        {% if errors.get('kvkk_accepted') %}
+          <p id="kvkk_accepted-error" class="auth-form__error">{{ errors['kvkk_accepted'] }}</p>
+        {% endif %}
+      </div>
+
+      <button type="submit">Kayıt ol</button>
     </form>
 
     <p class="auth__switch">Hesabınız var mı? <a href="/login">Giriş yapın</a></p>

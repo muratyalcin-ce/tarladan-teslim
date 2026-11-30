@@ -3,7 +3,7 @@ import re
 import pytest
 
 PAGES = {
-    "/register": ["display_name", "email", "password", "password_confirm"],
+    "/register": ["display_name", "email", "password", "password_confirm", "kvkk_accepted"],
     "/login": ["email", "password"],
 }
 
@@ -15,10 +15,7 @@ def test_auth_page_renders_labelled_form(client, path, fields):
     assert response.status_code == 200
     assert "İçeriğe geç" in response.text
     input_names = re.findall(r'<input[^>]*\sname="([^"]+)"', response.text)
-    if path == "/login":
-        assert input_names == ["csrf_token", *fields]
-    else:
-        assert input_names == fields
+    assert input_names == ["csrf_token", *fields]
     for field in fields:
         assert f'<label for="{field}">' in response.text
         assert f'id="{field}"' in response.text
@@ -29,14 +26,11 @@ def test_auth_form_cannot_leak_password_into_url(client, path):
     response = client.get(path)
 
     assert f'method="post" action="{path}"' in response.text
-    if path == "/login":
-        assert '<button type="submit">' in response.text
-        assert re.search(
-            r'<input[^>]*type="hidden"[^>]*name="csrf_token"',
-            response.text,
-        )
-    else:
-        assert '<button type="button">' in response.text
+    assert '<button type="submit">' in response.text
+    assert re.search(
+        r'<input[^>]*type="hidden"[^>]*name="csrf_token"',
+        response.text,
+    )
 
 
 @pytest.mark.parametrize(

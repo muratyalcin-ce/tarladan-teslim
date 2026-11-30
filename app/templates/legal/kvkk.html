@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}KVKK Aydınlatma Metni · {{ app_name }}{% endblock %}
+
+{% block content %}
+  <article class="legal">
+    <h1>KVKK Aydınlatma Metni</h1>
+    <p class="lede">
+      6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında, {{ app_name }}
+      platformunda işlenen kişisel veriler hakkında bilgilendirme.
+    </p>
+
+    <h2>1. Toplanan Kişisel Veriler</h2>
+    <p>Platform yalnızca hizmetin yürütülmesi için zorunlu olan en az veriyi toplar:</p>
+    <ul>
+      <li>Ad-soyad (görünen ad)</li>
+      <li>E-posta adresi (giriş kimliği)</li>
+      <li>Parola özeti (Argon2 ile tuzlu ve tek yönlü özet; düz metin parola saklanmaz)</li>
+      <li>Grup üyelikleri, ön sipariş ve teslim kayıtları</li>
+      <li>Güvenlik ve oturum yönetimi için gerekli teknik kayıtlar</li>
+    </ul>
+    <p>Kart bilgisi, adres veya gereksiz ek kişisel veriler toplanmaz.</p>
+
+    <h2>2. İşleme Amacı</h2>
+    <p>
+      Verileriniz yalnızca hesap oluşturma, kimlik doğrulama, grup içi haftalık ön sipariş
+      ve teslim akışlarının yürütülmesi ile hesap güvenliğinin sağlanması amacıyla işlenir.
+    </p>
+
+    <h2>3. Saklama Süresi ve Güvenlik</h2>
+    <p>
+      Oturum çerezleri 30 gün süreyle saklanır. Pilot çalışmasına ait tüm kişisel veriler,
+      pilot bitiminden itibaren en geç 30 gün içinde silinir veya anonimleştirilir.
+    </p>
+
+    <h2>4. İlgili Kişi Hakları</h2>
+    <p>
+      KVKK'nın 11. maddesi uyarınca kişisel verilerinizin işlenip işlenmediğini öğrenme,
+      düzeltilmesini veya silinmesini talep etme haklarına sahipsiniz.
+    </p>
+  </article>
+{% endblock %}

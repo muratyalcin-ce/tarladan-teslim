@@ -33,7 +33,7 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 ## Faz 1 - Kimlik ve grup: UC1-UC3 (H10-H11)
 - [ ] [DB/Test] Modeller: Kullanıcı, Grup (teslim noktası, teslim günleri, alma süresi), Üyelik (rol, durum)
 - [x] [BE] Giriş/çıkış: Argon2 doğrulama, 30 günlük oturum, CSRF, hatalı giriş sınırı
-- [ ] [BE] Kayıt: parola özeti, KVKK onayı, e-posta tekilliği
+- [x] [BE] Kayıt: parola özeti, KVKK onayı, e-posta tekilliği
 - [ ] [BE] Rol ve üyelik denetimi (her istekte) + yetki testleri
 - [x] [FE] Kayıt ve giriş ekranları
 - [ ] [FE] KVKK aydınlatma sayfası + kayıt formunda bağlantısı
