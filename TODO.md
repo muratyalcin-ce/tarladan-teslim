@@ -4,7 +4,7 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 - Her madde yaklaşık tek oturumluk iştir (1-2 saat). Büyük gelirse böl.
 - Etiketler: [FE] Tuna - [BE] Yunus - [DB/Test] Eren - [ALT] Murat - [PM] Tuna - [Ekip] hepsi
 - GitHub Projects ile ilişki: Ana liste bu dosyada yer alır, Github Projects ile takibi yapılır.
-- Açık karar kalmadı (19.11.2026). Yeni belirsizlik çıkarsa [netleştir] etiketiyle eklenir.
+- Yeni belirsizlik çıkarsa [netleştir] etiketiyle eklenir.
 
 ## Takvim (ders haftaları)
 | Hafta | Tarih | Odak | Teslim |
@@ -35,6 +35,7 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 - [x] [BE] Giriş/çıkış: Argon2 doğrulama, 30 günlük oturum, CSRF, hatalı giriş sınırı
 - [x] [BE] Kayıt: parola özeti, KVKK onayı, e-posta tekilliği
 - [ ] [BE] Rol ve üyelik denetimi (her istekte) + yetki testleri
+- [ ] [BE] FR-4.1.26 giriş sonrası geri dönüş adresi (/login?next=...); yalnızca / ile başlayan iç yollar kabul edilir
 - [x] [FE] Kayıt ve giriş ekranları
 - [x] [FE] KVKK aydınlatma sayfası + kayıt formunda bağlantısı
 - [ ] [BE] UC1 Grup Oluştur: teslim noktası, haftalık 2-3 teslim günü, alma süresi (en çok 7 gün)
@@ -91,7 +92,7 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 - [ ] [PM] Pilot verisinin 30 gün içinde silinmesi ya da anonimleştirilmesi (KVKK)
 
 ## Raporlar ve teslimler (kod dışı)
-- [ ] [DB/Test] İsterler Raporu (IEEE 830) + use-case tanımları - M2, H10-H11
-- [ ] [DB/Test] UML modelleri (Enterprise Architect) - İP4, H9-H11
+- [x] [DB/Test] İsterler Raporu (IEEE 830) + use-case tanımları - M2, H10-H11
+- [x] [DB/Test] UML modelleri (Enterprise Architect) - İP4, H9-H11
 - [ ] [ALT] TEYDEB proje öneri dosyası - M3, H13
 - [ ] [PM] Sunum, demo ve final raporu - M4, H14-H15

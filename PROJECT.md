@@ -96,12 +96,18 @@ nginx 1.30.6, Docker Engine 29, Oracle Cloud Arm (Always Free), oracle.myalcyn.d
 app/
   config.py      ortam değişkenlerinden ayarlar
   db.py          async veritabanı motoru ve oturumlar
-  main.py        rotalar ve uygulama kurulumu
+  main.py        uygulama kurulumu, router kaydı ve temel rotalar
   templating.py  Jinja2 ortak render yardımcısı
-  models/        SQLAlchemy modelleri (Base hazır; tablolar artımlarla)
+  session.py     oturum çerezi ara katmanı ve oturumdaki kullanıcı
+  csrf.py        CSRF belirteci üretme ve doğrulama
+  security.py    Argon2 parola özeti, e-posta normalizasyonu, parola kuralları
+  routers/       sayfa rotaları (auth, groups, legal)
+  services/      iş kuralları (auth: kayıt ve giriş)
+  models/        SQLAlchemy modelleri (tablolar artımlarla eklenir)
   templates/     Jinja2 şablonları
-  static/        CSS ve depoya gömülü (vendored) htmx
+  static/        CSS, logo, küçük JS (parola göster) ve depoya gömülü (vendored) htmx
 migrations/      Alembic migration zinciri
+scripts/         test.sh, migrate.sh, revision.sh yardımcı betikleri
 tests/           pytest testleri
 nginx/           ters proxy imajı ve ayarı
 alembic.ini      Alembic yapılandırması
@@ -110,9 +116,9 @@ Dockerfile, docker-compose.yml   app + nginx + postgres + migrate
 pyproject.toml, uv.lock          bağımlılıklar ve kilitli sürümler
 ```
 - Veritabanı erişimi async SQLAlchemy + psycopg ile. Yeni kod bu düzene uyar.
-- Alembic baseline migration'ı vardır (`0001`); ilk gerçek tablolar Increment 1'de eklenecektir.
+- Alembic zinciri 0001 baseline ile başlar; tablolar artımlarla eklenir. Güncel head için: uv run alembic heads
 - htmx depoda (app/static) duruyor. CDN bağlantısı eklenmez.
-- Mevcut uç noktalar: `/`, `GET/POST /register`, `GET/POST /login`, `POST /logout`, `GET /kvkk`, `/hello` (htmx örneği), `/healthz`, `/readyz`, `/nginx-health`.
+- Mevcut uç noktalar: `/`, `GET/POST /register`, `GET/POST /login`, `POST /logout`, `GET /kvkk`, `GET /groups/new`, `/hello` (htmx örneği), `/healthz`, `/readyz`, `/nginx-health`.
 - Test ve migration komutları README.md'dedir.
 
 ## Veri modeli (taslak)
@@ -215,7 +221,7 @@ Her form POST'u CSRF korumalıdır; htmx parçaları yalnızca yetkili kullanıc
 
 ## Kod kuralları
 - Arayüz metinleri Türkçe. Uygulamada "halka" değil "grup" kelimesi kullanılır.
-- Kod içi adlandırma dili: mevcut iskelet ve README İngilizce. [Ekip onayı: İngilizce devam mı?]
+- Kod tanımlayıcıları ve URL yolları İngilizce (K-011).
 - [Aynı hata iki kez yapılınca buraya kural ekle]
 
 ## AI araçları için çalışma kuralları
@@ -224,6 +230,8 @@ Her form POST'u CSRF korumalıdır; htmx parçaları yalnızca yetkili kullanıc
 - İş kuralları ya da kararlarla çelişen bir istek gelirse uygulamadan önce çelişkiyi söyle.
 
 ## Kararlar (yeni karar EN ÜSTE eklenecektir, eski kararlar silinmez, "yerine geçti" diye işaretlenmesi gerekir)
+- K-037 - 03.12.2026 - scripts/test.sh, scripts/revision.sh ve tests/conftest.py varsayılanında yerel veritabanı adresi localhost yerine 127.0.0.1'dir (Windows'ta localhost önce ::1'e gider, Docker portu yalnızca 127.0.0.1'de açıktır).
+- K-036 - 02.12.2026 - Her iş ayrı dalda, güncel main'den açılır; dal adı <isim>/<is-adi> biçimindedir (küçük harf, Türkçe karakter yok).
 - K-035 - 02.12.2026 - Grup oluşturulurken alma süresi girilmezse 7 gün kaydedilir (üst sınır 7 gün). İsterlerin öncelikleri İsterler Raporu'nda verildiği gibidir.
 - K-034 - 01.12.2026 - Arayüzde tarih gg.aa.yyyy, saat 24 saat düzeninde ss:dd (UTC+03:00), tutar 1.250,00 TL biçiminde gösterilir; sayfalar UTF-8 ve lang="tr".
 - K-033 - 01.12.2026 - Belgelerde üyelik rol ve durumları Türkçe yazılır; manager/producer/consumer ve active/pending/rejected yalnızca veritabanı değerleridir.
