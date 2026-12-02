@@ -207,7 +207,7 @@ Her form POST'u CSRF korumalıdır; htmx parçaları yalnızca yetkili kullanıc
 
 ## Komutlar
 - Yerelde çalıştır (uv): `docker compose up -d db` → `uv sync` → `uv run uvicorn app.main:app --reload` → http://127.0.0.1:8000
-  (uv ile çalıştırırken .env'deki DATABASE_URL'de `db:5432` yerine `localhost:5433` kullanılır)
+  (uv ile çalıştırırken .env'deki DATABASE_URL'de `db:5432` yerine `127.0.0.1:5433` kullanılır; Windows'ta `localhost` önce `::1`'e gider, Docker portu ise yalnızca 127.0.0.1'de açıktır)
 - Docker ile çalıştır: `docker compose up --build` → http://127.0.0.1:8080
 - Migration: `uv run alembic upgrade head`, yeni migration: `uv run alembic revision --autogenerate -m "..."`
 - Test: `uv run pytest` (test veritabanı ve migration uygulanmış olmalı)
