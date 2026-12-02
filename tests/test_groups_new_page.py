@@ -35,6 +35,12 @@ async def test_logged_in_user_sees_group_form(async_client, db_session):
 
     assert response.status_code == 200
     assert "İçeriğe geç" in html
+
+    # Menüdeki çıkış formu da csrf_token taşıdığı için yalnızca grup formunun içine bakılır.
+    form_match = re.search(r'<form[^>]*\saction="/groups/new"[^>]*>(.*?)</form>', html, re.DOTALL)
+    assert form_match is not None
+    html = form_match.group(1)
+
     names = re.findall(r'<input[^>]*\sname="([^"]+)"', html)
     assert names == [
         "csrf_token",
