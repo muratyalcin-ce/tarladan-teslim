@@ -1,4 +1,13 @@
+import asyncio
 import os
+import sys
+
+# psycopg async modu Windows'un varsayılan ProactorEventLoop'uyla çalışmaz.
+# Policy'yi değiştirmek pytest-asyncio'nun döngülerini ve TestClient'ın (anyio)
+# döngüsünü birlikte SelectorEventLoop yapar. Linux/CI'da hiçbir şey değişmez.
+# Not: set_event_loop_policy Python 3.14'te kullanımdan kalkıyor; proje 3.13'e sabit.
+if sys.platform == "win32":
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 os.environ.setdefault(
     "DATABASE_URL",
