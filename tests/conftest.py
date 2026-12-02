@@ -22,11 +22,16 @@ from app.main import app
 
 
 @pytest.fixture(autouse=True)
-async def clean_users_table():
+async def clean_database():
     test_engine = create_async_engine(get_settings().database_url, poolclass=NullPool)
     try:
         async with test_engine.begin() as connection:
-            await connection.execute(text("TRUNCATE TABLE users RESTART IDENTITY CASCADE"))
+            await connection.execute(
+                text(
+                    "TRUNCATE TABLE users, groups, group_pickup_days, memberships "
+                    "RESTART IDENTITY CASCADE"
+                )
+            )
         yield
     finally:
         await test_engine.dispose()

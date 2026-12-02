@@ -14,7 +14,22 @@
 
     <header class="site-header">
       <div class="site-header__inner">
-        <a class="brand" href="/">{{ app_name }}</a>
+        <a class="brand" href="/">
+          <picture>
+            <source
+              srcset="{{ url_for('static', path='img/tarladan-logo-dark.svg') }}"
+              media="(prefers-color-scheme: dark)"
+              type="image/svg+xml"
+            >
+            <img
+              class="brand__logo"
+              src="{{ url_for('static', path='img/tarladan-logo-light.svg') }}"
+              alt="Tarladan Teslim"
+              width="252"
+              height="116"
+            >
+          </picture>
+        </a>
         <nav class="site-nav" aria-label="Ana menü">
           <a href="/"{% if request.url.path == "/" %} aria-current="page"{% endif %}>Ana Sayfa</a>
 
