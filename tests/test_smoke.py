@@ -10,6 +10,10 @@ def test_index_renders_base_layout(client):
 
     assert response.status_code == 200
     assert "Tarladan Teslim" in response.text
+    assert 'class="brand"' in response.text
+    assert 'alt="Tarladan Teslim"' in response.text
+    assert "tarladan-logo-light.svg" in response.text
+    assert "tarladan-logo-dark.svg" in response.text
     assert "İçeriğe geç" in response.text
     assert "htmx denemesi" in response.text
 
@@ -34,3 +38,11 @@ def test_static_css_is_served(client):
 
     assert response.status_code == 200
     assert "text/css" in response.headers["content-type"]
+
+
+def test_logo_assets_are_served(client):
+    for name in ("tarladan-logo-light.svg", "tarladan-logo-dark.svg"):
+        response = client.get(f"/static/img/{name}")
+
+        assert response.status_code == 200
+        assert "image/svg+xml" in response.headers["content-type"]
