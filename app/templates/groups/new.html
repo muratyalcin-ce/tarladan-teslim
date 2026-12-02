@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}Grup Oluştur · {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="auth">
+    <h1>Grup oluştur</h1>
+    <p class="lede">Grubunuzun adını, teslim noktasını, haftalık teslim günlerini ve alma süresini belirleyin.</p>
+
+    <form class="auth-form" method="post" action="/groups/new">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <div class="auth-form__field">
+        <label for="name">Grup adı</label>
+        <input id="name" name="name" type="text" maxlength="120" required>
+      </div>
+
+      <div class="auth-form__field">
+        <label for="pickup_point">Teslim noktası</label>
+        <input id="pickup_point" name="pickup_point" type="text" maxlength="255" required>
+      </div>
+
+      <fieldset class="auth-form__fieldset" aria-describedby="pickup-days-help">
+        <legend>Haftalık teslim günleri</legend>
+        <div class="auth-form__days">
+          {% for value, label in weekdays %}
+            <div class="auth-form__checkbox">
+              <input id="pickup_days_{{ value }}" name="pickup_days" type="checkbox" value="{{ value }}">
+              <label for="pickup_days_{{ value }}">{{ label }}</label>
+            </div>
+          {% endfor %}
+        </div>
+        <p id="pickup-days-help" class="auth-form__hint">Haftada 2 ya da 3 gün seçin.</p>
+      </fieldset>
+
+      <div class="auth-form__field">
+        <label for="pickup_window_days">Alma süresi (gün)</label>
+        <input
+          id="pickup_window_days"
+          name="pickup_window_days"
+          type="number"
+          min="1"
+          max="7"
+          step="1"
+          value="7"
+          required
+          aria-describedby="pickup-window-help"
+        >
+        <p id="pickup-window-help" class="auth-form__hint">En çok 7 gün.</p>
+      </div>
+
+      <button type="button">Grubu oluştur</button>
+    </form>
+  </div>
+{% endblock %}

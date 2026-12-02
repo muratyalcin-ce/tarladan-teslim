@@ -560,6 +560,30 @@ h2 {
   font-weight: 600;
 }
 
+.auth-form__fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.auth-form__fieldset legend {
+  padding: 0;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.auth-form__days {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.5rem 1rem;
+}
+
+.auth-form__field input[type="number"] {
+  max-width: 8rem;
+}
+
 .auth-form__hint {
   margin: 0.3rem 0 0;
   color: var(--muted);
