@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from app.db import engine
-from app.routers import auth_router, legal_router
+from app.routers import auth_router, groups_router, legal_router
 from app.session import configure_session_middleware
 from app.templating import render
 
@@ -29,6 +29,7 @@ configure_session_middleware(app)
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.include_router(auth_router)
+app.include_router(groups_router)
 app.include_router(legal_router)
 
 
