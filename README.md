@@ -107,7 +107,8 @@ PostgreSQL.
 
 ```bash
 cp .env.example .env
-# Bilgisayarında doğrudan çalıştırırken DATABASE_URL'de db:5432 yerine localhost:5433 kullan.
+# Bilgisayarında doğrudan çalıştırırken DATABASE_URL'de db:5432 yerine 127.0.0.1:5433 kullan.
+# (localhost değil: Windows'ta localhost önce ::1'e gider, Docker portu yalnızca 127.0.0.1'de açık.)
 docker compose up -d db
 uv sync
 uv run alembic upgrade head
@@ -173,8 +174,9 @@ Model değişikliği ile migration dosyası aynı commit'te olmalıdır. Uygulan
 migration dosyası sonradan düzenlenmez; yeni revision eklenir.
 
 Script'ler `.env` dosyasını yalnızca kendi içinde okur; Compose'a `db:5432`,
-host'dan çalışan Alembic/pytest komutlarına `localhost:5433` URL'sini kendileri
-verir. Bu yüzden `export DATABASE_URL=...` yapılmamalıdır. `make test` test
+host'dan çalışan Alembic/pytest komutlarına `127.0.0.1:5433` URL'sini kendileri
+verir (Windows'ta `localhost` önce `::1`'e gittiği ve Docker portu yalnızca
+127.0.0.1'de açık olduğu için `localhost` kullanılmaz). Bu yüzden `export DATABASE_URL=...` yapılmamalıdır. `make test` test
 veritabanını (`TEST_DB_NAME`, varsayılan `tarladan_test`) yoksa otomatik
 oluşturur.
 

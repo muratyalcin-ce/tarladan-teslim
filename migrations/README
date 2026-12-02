@@ -18,4 +18,5 @@ algılanır. Uygulanmış bir revision sonradan değiştirilmez; yeni revision e
 Model değişikliği ve migration aynı commit'te yer alır.
 
 `DATABASE_URL` ortam değişkeninden okunur (Docker içinde `db:5432`, host'tan
-çalışırken `localhost:5433`).
+çalışırken `127.0.0.1:5433`; Windows'ta `localhost` önce `::1`'e gider, Docker
+portu ise yalnızca 127.0.0.1'de açıktır).

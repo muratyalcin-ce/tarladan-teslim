@@ -13,7 +13,7 @@ os.environ.setdefault(
     "DATABASE_URL",
     os.environ.get(
         "TEST_DATABASE_URL",
-        "postgresql+psycopg://tarladan:devpassword@localhost:5433/tarladan_test",
+        "postgresql+psycopg://tarladan:devpassword@127.0.0.1:5433/tarladan_test",
     ),
 )
 os.environ.setdefault("SESSION_SECRET", "test-session-secret-" + "x" * 32)

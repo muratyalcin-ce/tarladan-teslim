@@ -23,7 +23,7 @@ if ! docker compose exec -T db \
   docker compose exec -T db createdb -U "$POSTGRES_USER" "$TEST_DB"
 fi
 
-TEST_DATABASE_URL="postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:${POSTGRES_PORT:-5433}/${TEST_DB}"
+TEST_DATABASE_URL="postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@127.0.0.1:${POSTGRES_PORT:-5433}/${TEST_DB}"
 
 DATABASE_URL="$TEST_DATABASE_URL" uv run alembic upgrade head
 DATABASE_URL="$TEST_DATABASE_URL" uv run pytest "$@"
