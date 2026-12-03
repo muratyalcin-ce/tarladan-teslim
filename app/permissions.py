@@ -1,12 +1,13 @@
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
 from app.models.memberships import Membership
 from app.models.users import User
+from app.security import build_login_redirect_url
 from app.session import get_current_user
 
 ROLE_MANAGER = "manager"
@@ -59,14 +60,25 @@ async def is_group_manager(
     return membership is not None and membership.role == ROLE_MANAGER
 
 
+def build_login_url_for_request(request: Request) -> str:
+    """Build the login redirect URL, preserving the target path for GET requests."""
+    if request.method != "GET":
+        return "/login"
+    target = request.url.path
+    if request.url.query:
+        target = f"{target}?{request.url.query}"
+    return build_login_redirect_url(target)
+
+
 def require_user(
+    request: Request,
     current_user: Annotated[User | None, Depends(get_current_user)],
 ) -> User:
     """Require an authenticated user or redirect anonymous requests to /login."""
     if current_user is None:
         raise HTTPException(
             status_code=status.HTTP_303_SEE_OTHER,
-            headers={"Location": "/login"},
+            headers={"Location": build_login_url_for_request(request)},
         )
     return current_user
 

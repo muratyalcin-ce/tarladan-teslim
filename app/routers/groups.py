@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.models.users import User
+from app.permissions import build_login_url_for_request
 from app.session import get_current_user
 from app.templating import render
 
@@ -30,7 +31,10 @@ async def new_group_page(
 ):
     """Render the group creation form or redirect anonymous users to the login page."""
     if current_user is None:
-        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+        return RedirectResponse(
+            url=build_login_url_for_request(request),
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
     return render(
         request,
         "groups/new.html",
