@@ -1,13 +1,11 @@
 import logging
 import re
 import secrets
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from app.models.group_pickup_days import GroupPickupDay
 from app.models.groups import Group
@@ -170,7 +168,6 @@ async def create_group(
     pickup_point: str,
     pickup_days: Sequence[str] | None,
     pickup_window_days: str,
-    invite_code_generator: Callable[[], str] = generate_invite_code,
 ) -> GroupCreationResult:
     """Validate input and create a group, its pickup days, and manager membership atomically."""
     (
@@ -193,7 +190,7 @@ async def create_group(
             name=cleaned_name,
             pickup_point=cleaned_pickup_point,
             pickup_window_days=parsed_window_days,
-            invite_code=invite_code_generator(),
+            invite_code=generate_invite_code(),
             created_by_user_id=creator_user_id,
         )
         group.pickup_days = [GroupPickupDay(weekday=day) for day in parsed_days]
@@ -221,10 +218,7 @@ async def create_group(
             logger.warning("Group creation database error: %s", type(exc).__name__)
             return GroupCreationResult(error=UNEXPECTED_ERROR_MESSAGE)
 
-        result = await db.execute(
-            select(Group).options(selectinload(Group.pickup_days)).where(Group.id == group.id)
-        )
-        return GroupCreationResult(group=result.scalar_one())
+        return GroupCreationResult(group=group)
 
     logger.warning("Group creation exhausted invite code retry attempts")
     return GroupCreationResult(error=UNEXPECTED_ERROR_MESSAGE)

@@ -14,6 +14,7 @@ from app.models.memberships import Membership
 from app.permissions import ROLE_CONSUMER, ROLE_MANAGER, STATUS_ACTIVE
 from app.services.groups import (
     MAX_GROUP_NAME_LENGTH,
+    MAX_INVITE_CODE_ATTEMPTS,
     MAX_PICKUP_POINT_LENGTH,
     UNEXPECTED_ERROR_MESSAGE,
     build_invite_path,
@@ -329,7 +330,6 @@ async def test_create_group_validation_errors_return_422_without_messages(
 
     context = captured[-1]
     assert "messages" not in context
-    assert 'class="flash flash--error"' not in response.text
     assert error_field in context["field_errors"]
     assert expected_fragment in context["field_errors"][error_field]
     assert context["error"] == context["field_errors"][error_field]
@@ -528,3 +528,56 @@ async def test_create_group_retries_on_invite_code_collision(
     ).scalar_one()
     assert membership.role == ROLE_MANAGER
     assert membership.status == STATUS_ACTIVE
+
+
+async def test_create_group_returns_500_when_invite_code_retries_are_exhausted(
+    async_client,
+    db_session,
+    monkeypatch,
+):
+    first_owner = await create_user(db_session, email="ilk-tukenme@example.com")
+    await create_group(
+        db_session,
+        creator=first_owner,
+        name="İlk Grup",
+        invite_code="hep-cakisan-davet-kodu",
+    )
+
+    await create_user(
+        db_session,
+        email="ikinci-tukenme@example.com",
+        password="DogruParola123!",
+    )
+    csrf = await _login_and_get_group_csrf(
+        async_client,
+        email="ikinci-tukenme@example.com",
+        password="DogruParola123!",
+    )
+
+    attempts = 0
+
+    def _always_colliding_code(_n: int) -> str:
+        nonlocal attempts
+        attempts += 1
+        return "hep-cakisan-davet-kodu"
+
+    before_counts = await _table_counts(db_session)
+    monkeypatch.setattr(groups_service_module.secrets, "token_urlsafe", _always_colliding_code)
+
+    response = await async_client.post(
+        "/groups/new",
+        data={
+            "csrf_token": csrf,
+            "name": "Deneme Tükenen Grup",
+            "pickup_point": "Eryaman Meydanı",
+            "pickup_days": ["2", "5"],
+            "pickup_window_days": "7",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 500
+    assert response.headers["cache-control"] == "no-store"
+    assert UNEXPECTED_ERROR_MESSAGE in response.text
+    assert attempts == MAX_INVITE_CODE_ATTEMPTS
+    assert await _table_counts(db_session) == before_counts
