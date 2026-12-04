@@ -10,6 +10,7 @@ from sqlalchemy import text
 
 from app.db import engine
 from app.routers import auth_router, groups_router, legal_router, memberships_router
+from app.routers.applications import router as applications_router
 from app.session import configure_session_middleware
 from app.templating import render
 
@@ -32,6 +33,7 @@ app.include_router(auth_router)
 app.include_router(groups_router)
 app.include_router(memberships_router)
 app.include_router(legal_router)
+app.include_router(applications_router)
 
 
 @app.get("/", response_class=HTMLResponse)
