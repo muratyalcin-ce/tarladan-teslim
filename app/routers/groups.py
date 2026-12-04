@@ -1,17 +1,30 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, Request, status
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.csrf import validate_csrf
 from app.db import get_session
+from app.models.memberships import Membership
 from app.models.users import User
-from app.permissions import build_login_url_for_request, require_user
+from app.permissions import (
+    ROLE_MANAGER,
+    build_login_url_for_request,
+    require_active_member,
+    require_group_manager,
+    require_user,
+)
 from app.services.groups import (
     UNEXPECTED_ERROR_MESSAGE,
+    WEEKDAYS,
+    build_invite_path,
     create_group,
+    format_pickup_day_labels,
+    get_group_with_pickup_days,
+    get_role_label,
     parse_preserved_pickup_days,
+    update_group_settings,
 )
 from app.session import get_current_user
 from app.templating import render
@@ -20,17 +33,8 @@ router = APIRouter()
 
 NO_STORE_HEADERS = {"Cache-Control": "no-store"}
 CSRF_ERROR_MESSAGE = "Güvenlik doğrulaması başarısız oldu. Lütfen tekrar deneyin."
-
-# Values match GroupPickupDay.weekday (ISO: 1 = Monday ... 7 = Sunday).
-WEEKDAYS = [
-    (1, "Pazartesi"),
-    (2, "Salı"),
-    (3, "Çarşamba"),
-    (4, "Perşembe"),
-    (5, "Cuma"),
-    (6, "Cumartesi"),
-    (7, "Pazar"),
-]
+GROUP_NOT_FOUND_MESSAGE = "Grup bulunamadı."
+SUMMARY_VALIDATION_ERROR = "Lütfen formdaki hatalı alanları kontrol edip tekrar deneyin."
 
 
 @router.get("/groups/new", response_class=HTMLResponse)
@@ -132,5 +136,158 @@ async def create_group_submit(
 
     return RedirectResponse(
         url=f"/groups/{result.group.id}",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.get("/groups/{group_id}", response_class=HTMLResponse)
+async def group_detail_page(
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_session)],
+    membership: Annotated[Membership, Depends(require_active_member)],
+):
+    """Render the group detail page for active group members."""
+    group = await get_group_with_pickup_days(db, group_id=membership.group_id)
+    if group is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=GROUP_NOT_FOUND_MESSAGE,
+        )
+
+    is_manager = membership.role == ROLE_MANAGER
+    return render(
+        request,
+        "groups/detail.html",
+        {
+            "group": group,
+            "membership": membership,
+            "is_manager": is_manager,
+            "role_label": get_role_label(membership.role),
+            "pickup_day_labels": format_pickup_day_labels(group),
+            "invite_path": build_invite_path(group.invite_code) if is_manager else None,
+        },
+        headers=NO_STORE_HEADERS,
+    )
+
+
+@router.get("/groups/{group_id}/settings", response_class=HTMLResponse)
+async def group_settings_page(
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_session)],
+    membership: Annotated[Membership, Depends(require_group_manager)],
+):
+    """Render the group settings form for an active group manager."""
+    group = await get_group_with_pickup_days(db, group_id=membership.group_id)
+    if group is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=GROUP_NOT_FOUND_MESSAGE,
+        )
+
+    return render(
+        request,
+        "groups/settings.html",
+        {
+            "group_id": group.id,
+            "group_name": group.name,
+            "weekdays": WEEKDAYS,
+            "name_value": group.name,
+            "pickup_point_value": group.pickup_point,
+            "pickup_days_value": [day.weekday for day in group.pickup_days],
+            "pickup_window_days_value": str(group.pickup_window_days),
+        },
+        headers=NO_STORE_HEADERS,
+    )
+
+
+@router.post("/groups/{group_id}/settings", response_class=HTMLResponse)
+async def group_settings_submit(
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_session)],
+    membership: Annotated[Membership, Depends(require_group_manager)],
+    name: Annotated[str, Form()] = "",
+    pickup_point: Annotated[str, Form()] = "",
+    pickup_days: Annotated[list[str] | None, Form()] = None,
+    pickup_window_days: Annotated[str, Form()] = "",
+    csrf_token: Annotated[str, Form()] = "",
+):
+    """Validate CSRF and input, update group settings atomically, and redirect."""
+    group = await get_group_with_pickup_days(db, group_id=membership.group_id)
+    if group is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=GROUP_NOT_FOUND_MESSAGE,
+        )
+
+    group_id = group.id
+    group_name = group.name
+    preserved = {
+        "group_id": group_id,
+        "group_name": group_name,
+        "weekdays": WEEKDAYS,
+        "name_value": name.strip(),
+        "pickup_point_value": pickup_point.strip(),
+        "pickup_days_value": parse_preserved_pickup_days(pickup_days),
+        "pickup_window_days_value": pickup_window_days.strip(),
+    }
+
+    if not validate_csrf(request, csrf_token):
+        return render(
+            request,
+            "groups/settings.html",
+            {
+                **preserved,
+                "error": CSRF_ERROR_MESSAGE,
+            },
+            status_code=status.HTTP_403_FORBIDDEN,
+            headers=NO_STORE_HEADERS,
+        )
+
+    result = await update_group_settings(
+        db,
+        group=group,
+        name=name,
+        pickup_point=pickup_point,
+        pickup_days=pickup_days,
+        pickup_window_days=pickup_window_days,
+    )
+
+    if result.field_errors:
+        summary_error = (
+            next(iter(result.field_errors.values()))
+            if len(result.field_errors) == 1
+            else SUMMARY_VALIDATION_ERROR
+        )
+        return render(
+            request,
+            "groups/settings.html",
+            {
+                **preserved,
+                "error": summary_error,
+                "field_errors": result.field_errors,
+            },
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            headers=NO_STORE_HEADERS,
+        )
+
+    if not result.is_success or result.group is None:
+        return render(
+            request,
+            "groups/settings.html",
+            {
+                **preserved,
+                "messages": [
+                    {
+                        "category": "error",
+                        "text": result.error or UNEXPECTED_ERROR_MESSAGE,
+                    }
+                ],
+            },
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            headers=NO_STORE_HEADERS,
+        )
+
+    return RedirectResponse(
+        url=f"/groups/{group_id}",
         status_code=status.HTTP_303_SEE_OTHER,
     )
