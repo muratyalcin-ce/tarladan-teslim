@@ -1,12 +1,13 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.csrf import validate_csrf
 from app.db import get_session
 from app.models.users import User
+from app.security import get_safe_next_url, resolve_next_url
 from app.services.auth import INVALID_CREDENTIALS_MESSAGE, authenticate_user, register_user
 from app.session import get_current_user
 from app.templating import render
@@ -108,11 +109,14 @@ async def register_submit(
 async def login_page(
     request: Request,
     current_user: Annotated[User | None, Depends(get_current_user)],
+    next_param: Annotated[str | None, Query(alias="next")] = None,
 ):
-    """Render the login form or redirect authenticated users to the home page."""
+    """Render the login form or redirect authenticated users to the target or home page."""
+    safe_next = get_safe_next_url(next_param)
     if current_user is not None:
-        return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
-    return render(request, "auth/login.html", headers=NO_STORE_HEADERS)
+        return RedirectResponse(url=safe_next or "/", status_code=status.HTTP_303_SEE_OTHER)
+    context = {"next_url": safe_next} if safe_next else None
+    return render(request, "auth/login.html", context, headers=NO_STORE_HEADERS)
 
 
 @router.post("/login", response_class=HTMLResponse)
@@ -122,8 +126,13 @@ async def login_submit(
     email: Annotated[str, Form()] = "",
     password: Annotated[str, Form()] = "",
     csrf_token: Annotated[str, Form()] = "",
+    next_form: Annotated[str, Form(alias="next")] = "",
 ):
     """Validate CSRF, authenticate credentials, and establish a signed user session."""
+    raw_next = next_form or request.query_params.get("next", "")
+    safe_next = get_safe_next_url(raw_next)
+    next_context = {"next_url": safe_next} if safe_next else {}
+
     if not validate_csrf(request, csrf_token):
         return render(
             request,
@@ -131,6 +140,7 @@ async def login_submit(
             {
                 "error": CSRF_ERROR_MESSAGE,
                 "email_value": email.strip(),
+                **next_context,
             },
             status_code=status.HTTP_403_FORBIDDEN,
             headers=NO_STORE_HEADERS,
@@ -144,6 +154,7 @@ async def login_submit(
             {
                 "error": INVALID_CREDENTIALS_MESSAGE,
                 "email_value": email.strip(),
+                **next_context,
             },
             status_code=status.HTTP_401_UNAUTHORIZED,
             headers=NO_STORE_HEADERS,
@@ -151,7 +162,10 @@ async def login_submit(
 
     request.session.clear()
     request.session["user_id"] = user.id
-    return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse(
+        url=resolve_next_url(safe_next),
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
 
 
 @router.post("/logout")

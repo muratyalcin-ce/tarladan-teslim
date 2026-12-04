@@ -63,6 +63,12 @@ def _build_test_app() -> FastAPI:
             "status": membership.status,
         }
 
+    @test_app.post("/test-groups/{group_id}/action")
+    async def member_post_endpoint(
+        membership: Annotated[Membership, Depends(require_active_member)],
+    ) -> dict[str, int]:
+        return {"group_id": membership.group_id}
+
     return test_app
 
 
@@ -172,7 +178,33 @@ async def test_anonymous_user_is_redirected_to_login(db_session, path_suffix: st
         )
 
     assert response.status_code == 303
-    assert response.headers["location"] == "/login"
+    assert response.headers["location"] == f"/login?next=/test-groups/{group.id}{path_suffix}"
+
+
+async def test_anonymous_get_with_query_preserves_encoded_next_and_post_uses_plain_login(
+    db_session,
+):
+    creator = await create_user(db_session, email="kurucu-query@example.com")
+    group = await create_group(db_session, creator=creator)
+
+    transport = ASGITransport(app=_build_test_app())
+    async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        get_resp = await client.get(
+            f"/test-groups/{group.id}/settings?tab=days&page=2",
+            follow_redirects=False,
+        )
+        post_resp = await client.post(
+            f"/test-groups/{group.id}/action",
+            follow_redirects=False,
+        )
+
+    assert get_resp.status_code == 303
+    assert (
+        get_resp.headers["location"]
+        == f"/login?next=/test-groups/{group.id}/settings%3Ftab%3Ddays%26page%3D2"
+    )
+    assert post_resp.status_code == 303
+    assert post_resp.headers["location"] == "/login"
 
 
 @pytest.mark.parametrize(

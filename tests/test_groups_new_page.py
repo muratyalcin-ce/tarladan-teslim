@@ -13,7 +13,7 @@ async def test_anonymous_is_redirected_to_login(async_client):
     response = await async_client.get("/groups/new", follow_redirects=False)
 
     assert response.status_code == 303
-    assert response.headers["location"] == "/login"
+    assert response.headers["location"] == "/login?next=/groups/new"
 
 
 async def test_logged_in_user_sees_group_form(async_client, db_session):

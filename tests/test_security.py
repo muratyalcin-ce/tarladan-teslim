@@ -1,9 +1,14 @@
+import pytest
+
 from app.security import (
     MAX_PASSWORD_LENGTH,
     MIN_PASSWORD_LENGTH,
+    build_login_redirect_url,
+    get_safe_next_url,
     hash_password,
     normalize_email,
     password_policy_errors,
+    resolve_next_url,
     verify_password,
 )
 
@@ -61,3 +66,58 @@ def test_password_policy_requires_digit():
 
 def test_password_policy_requires_symbol():
     assert "Parola en az bir özel karakter içermelidir." in password_policy_errors("GucluParola123")
+
+
+@pytest.mark.parametrize(
+    "valid_path",
+    [
+        "/",
+        "/groups/new",
+        "/join/abc123_XYZ-9",
+        "/groups/42/settings?tab=days&page=2",
+        "/groups/42#basvurular",
+    ],
+)
+def test_get_safe_next_url_accepts_internal_paths(valid_path: str):
+    assert get_safe_next_url(valid_path) == valid_path
+    assert resolve_next_url(valid_path) == valid_path
+
+
+@pytest.mark.parametrize(
+    "unsafe_target",
+    [
+        None,
+        "",
+        "   ",
+        " /groups/new",
+        "/groups/new ",
+        "groups/new",
+        "https://evil.example/groups/new",
+        "http://evil.example",
+        "//evil.example",
+        "///evil.example/path",
+        r"/\evil.example",
+        r"\/evil.example",
+        "javascript:alert(1)",
+        "data:text/html,<h1>x</h1>",
+        "/groups/new\r\nSet-Cookie: hacked=1",
+        "/groups/new\nLocation: https://evil.example",
+        "\t//evil.example",
+        "/groups/new\x00",
+    ],
+)
+def test_get_safe_next_url_rejects_external_and_malformed_targets(unsafe_target: str | None):
+    assert get_safe_next_url(unsafe_target) is None
+    assert resolve_next_url(unsafe_target) == "/"
+
+
+def test_build_login_redirect_url_encodes_safe_targets_and_ignores_unsafe():
+    assert build_login_redirect_url(None) == "/login"
+    assert build_login_redirect_url("/") == "/login"
+    assert build_login_redirect_url("https://evil.example") == "/login"
+    assert build_login_redirect_url("//evil.example") == "/login"
+    assert build_login_redirect_url("/groups/new") == "/login?next=/groups/new"
+    assert (
+        build_login_redirect_url("/groups/42?tab=days&page=2")
+        == "/login?next=/groups/42%3Ftab%3Ddays%26page%3D2"
+    )

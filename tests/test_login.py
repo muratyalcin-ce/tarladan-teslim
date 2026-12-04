@@ -1,9 +1,12 @@
+import html
 import json
 import re
 from base64 import b64decode
 from datetime import UTC, datetime, timedelta
 from http.cookies import SimpleCookie
+from urllib.parse import quote
 
+import pytest
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from httpx import ASGITransport, AsyncClient
@@ -17,10 +20,17 @@ from app.session import SESSION_COOKIE_NAME, SESSION_MAX_AGE_SECONDS, configure_
 from tests.factories import create_user
 
 
-def _extract_csrf(html: str) -> str:
-    match = re.search(r'<input[^>]*name="csrf_token"[^>]*value="([^"]+)"', html)
+def _extract_csrf(html_text: str) -> str:
+    match = re.search(r'<input[^>]*name="csrf_token"[^>]*value="([^"]+)"', html_text)
     assert match is not None, "CSRF token input not found in HTML"
     return match.group(1)
+
+
+def _extract_next_input(html_text: str) -> str | None:
+    match = re.search(r'<input[^>]*name="next"[^>]*value="([^"]*)"', html_text)
+    if match is None:
+        return None
+    return html.unescape(match.group(1))
 
 
 def _decode_session_cookie(cookie_value: str, secret: str) -> dict:
@@ -437,3 +447,183 @@ async def test_session_cookie_marks_secure_when_enabled(monkeypatch, db_session)
         assert int(morsel["max-age"]) == SESSION_MAX_AGE_SECONDS
     finally:
         get_settings.cache_clear()
+
+
+@pytest.mark.parametrize(
+    "next_target",
+    [
+        "/groups/new",
+        "/join/davet-kodu-123",
+        "/groups/42/settings?tab=days&page=2",
+    ],
+)
+async def test_login_redirects_to_safe_internal_next_path(
+    async_client,
+    db_session,
+    next_target: str,
+):
+    await create_user(db_session, email="donus@example.com", password="DogruParola123!")
+
+    login_page = await async_client.get(f"/login?next={quote(next_target, safe='/')}")
+    assert login_page.status_code == 200
+    assert _extract_next_input(login_page.text) == next_target
+
+    csrf = _extract_csrf(login_page.text)
+    post_resp = await async_client.post(
+        "/login",
+        data={
+            "email": "donus@example.com",
+            "password": "DogruParola123!",
+            "csrf_token": csrf,
+            "next": _extract_next_input(login_page.text),
+        },
+        follow_redirects=False,
+    )
+
+    assert post_resp.status_code == 303
+    assert post_resp.headers["location"] == next_target
+
+
+@pytest.mark.parametrize(
+    "unsafe_next",
+    [
+        "https://evil.example/phish",
+        "http://evil.example",
+        "//evil.example/groups/new",
+        "///evil.example",
+        r"/\evil.example",
+        "javascript:alert(1)",
+        "groups/new",
+    ],
+)
+async def test_login_ignores_unsafe_next_url_and_redirects_home(
+    async_client,
+    db_session,
+    unsafe_next: str,
+):
+    await create_user(db_session, email="guvenli@example.com", password="DogruParola123!")
+
+    login_page = await async_client.get(f"/login?next={quote(unsafe_next, safe='')}")
+    assert login_page.status_code == 200
+    assert _extract_next_input(login_page.text) is None
+
+    csrf = _extract_csrf(login_page.text)
+    post_resp = await async_client.post(
+        "/login",
+        data={
+            "email": "guvenli@example.com",
+            "password": "DogruParola123!",
+            "csrf_token": csrf,
+            "next": unsafe_next,
+        },
+        follow_redirects=False,
+    )
+
+    assert post_resp.status_code == 303
+    assert post_resp.headers["location"] == "/"
+
+
+async def test_login_preserves_safe_next_across_failed_login_and_csrf_error(
+    async_client,
+    db_session,
+):
+    await create_user(db_session, email="koru@example.com", password="DogruParola123!")
+
+    login_page = await async_client.get("/login?next=/groups/new")
+    assert login_page.status_code == 200
+    csrf = _extract_csrf(login_page.text)
+
+    bad_csrf = await async_client.post(
+        "/login",
+        data={
+            "email": "koru@example.com",
+            "password": "DogruParola123!",
+            "csrf_token": "yanlis-token",
+            "next": "/groups/new",
+        },
+    )
+    assert bad_csrf.status_code == 403
+    assert _extract_next_input(bad_csrf.text) == "/groups/new"
+
+    bad_password = await async_client.post(
+        "/login",
+        data={
+            "email": "koru@example.com",
+            "password": "YanlisParola123!",
+            "csrf_token": csrf,
+            "next": "/groups/new",
+        },
+    )
+    assert bad_password.status_code == 401
+    assert _extract_next_input(bad_password.text) == "/groups/new"
+
+    success = await async_client.post(
+        "/login",
+        data={
+            "email": "koru@example.com",
+            "password": "DogruParola123!",
+            "csrf_token": _extract_csrf(bad_password.text),
+            "next": _extract_next_input(bad_password.text),
+        },
+        follow_redirects=False,
+    )
+    assert success.status_code == 303
+    assert success.headers["location"] == "/groups/new"
+
+
+async def test_authenticated_user_on_login_page_redirects_to_safe_next_or_home(
+    async_client,
+    db_session,
+):
+    await create_user(db_session, email="oturumlu@example.com", password="DogruParola123!")
+    csrf = _extract_csrf((await async_client.get("/login")).text)
+    login_resp = await async_client.post(
+        "/login",
+        data={
+            "email": "oturumlu@example.com",
+            "password": "DogruParola123!",
+            "csrf_token": csrf,
+        },
+        follow_redirects=False,
+    )
+    assert login_resp.status_code == 303
+
+    safe_resp = await async_client.get("/login?next=/groups/new", follow_redirects=False)
+    assert safe_resp.status_code == 303
+    assert safe_resp.headers["location"] == "/groups/new"
+
+    unsafe_resp = await async_client.get(
+        "/login?next=https://evil.example",
+        follow_redirects=False,
+    )
+    assert unsafe_resp.status_code == 303
+    assert unsafe_resp.headers["location"] == "/"
+
+
+async def test_protected_page_end_to_end_login_next_redirect(async_client, db_session):
+    await create_user(db_session, email="akis@example.com", password="DogruParola123!")
+
+    protected = await async_client.get("/groups/new", follow_redirects=False)
+    assert protected.status_code == 303
+    assert protected.headers["location"] == "/login?next=/groups/new"
+
+    login_page = await async_client.get(protected.headers["location"])
+    assert login_page.status_code == 200
+    assert _extract_next_input(login_page.text) == "/groups/new"
+
+    login_submit = await async_client.post(
+        "/login",
+        data={
+            "email": "akis@example.com",
+            "password": "DogruParola123!",
+            "csrf_token": _extract_csrf(login_page.text),
+            "next": _extract_next_input(login_page.text),
+        },
+        follow_redirects=False,
+    )
+    assert login_submit.status_code == 303
+    assert login_submit.headers["location"] == "/groups/new"
+
+    final_page = await async_client.get(login_submit.headers["location"])
+    assert final_page.status_code == 200
+    assert 'action="/groups/new"' in final_page.text
