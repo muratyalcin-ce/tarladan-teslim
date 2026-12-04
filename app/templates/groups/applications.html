@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Üretici Başvuruları · {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="auth">
+    <h1>Üretici başvuruları</h1>
+    {% if group_name %}
+      <p class="lede">{{ group_name }}</p>
+    {% endif %}
+
+    {% if error %}
+      <div class="flash-stack">
+        <p class="flash flash--error" role="alert">{{ error }}</p>
+      </div>
+    {% endif %}
+
+    {% if applications %}
+      <ul>
+        {% for application in applications %}
+          {% include "partials/application_row.html" %}
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>Onay bekleyen üretici başvurusu bulunmuyor.</p>
+    {% endif %}
+
+    <p class="auth__switch"><a href="/groups/{{ group_id }}">Gruba dön</a></p>
+  </div>
+{% endblock %}

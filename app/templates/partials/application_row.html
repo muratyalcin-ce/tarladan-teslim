@@ -1,0 +1,43 @@
+<li{% if application %} id="application-{{ application.membership_id }}"{% endif %}>
+  {% if row_error %}
+    <p class="flash flash--error" role="alert">{{ row_error }}</p>
+  {% endif %}
+
+  {% if application %}
+    <div>
+      <strong>{{ application.applicant_name }}</strong>
+      <span>({{ application.applicant_email }})</span>
+      <span>· {{ application.applied_at_label }}</span>
+    </div>
+
+    {% if application.status == 'pending' %}
+      <div>
+        <form
+          method="post"
+          action="/groups/{{ application.group_id }}/applications/{{ application.membership_id }}/approve"
+          hx-post="/groups/{{ application.group_id }}/applications/{{ application.membership_id }}/approve"
+          hx-target="closest li"
+          hx-swap="outerHTML"
+        >
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit">Onayla</button>
+        </form>
+
+        <form
+          method="post"
+          action="/groups/{{ application.group_id }}/applications/{{ application.membership_id }}/reject"
+          hx-post="/groups/{{ application.group_id }}/applications/{{ application.membership_id }}/reject"
+          hx-target="closest li"
+          hx-swap="outerHTML"
+        >
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit">Reddet</button>
+        </form>
+      </div>
+    {% elif application.status == 'active' %}
+      <p role="status">Onaylandı</p>
+    {% elif application.status == 'rejected' %}
+      <p role="status">Reddedildi</p>
+    {% endif %}
+  {% endif %}
+</li>
