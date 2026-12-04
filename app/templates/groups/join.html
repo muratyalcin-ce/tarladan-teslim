@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}Gruba Katıl · {{ app_name }}{% endblock %}
+
+{% block content %}
+  {% set errors = field_errors | default({}) %}
+  <div class="auth">
+    <h1>Gruba katıl</h1>
+
+    {% if error %}
+      <div class="flash-stack">
+        <p class="flash flash--error" role="alert">{{ error }}</p>
+      </div>
+    {% endif %}
+
+    {% if invite_invalid %}
+      <p class="auth__switch"><a href="/">Ana sayfaya dön</a></p>
+    {% else %}
+      <p class="lede">{{ group_name }}</p>
+
+      <dl>
+        <dt>Teslim noktası</dt>
+        <dd>{{ pickup_point }}</dd>
+
+        <dt>Haftalık teslim günleri</dt>
+        <dd>{{ pickup_day_labels | join(', ') }}</dd>
+
+        <dt>Alma süresi</dt>
+        <dd>{{ pickup_window_days }} gün</dd>
+      </dl>
+
+      {% if membership_status == 'pending' %}
+        <div class="flash-stack">
+          <p class="flash flash--info" role="status">
+            Üretici başvurunuz alındı; Grup Yöneticisinin onayı bekleniyor.
+          </p>
+        </div>
+        <p class="auth__switch"><a href="/">Ana sayfaya dön</a></p>
+      {% elif membership_status == 'rejected' %}
+        <p class="lede">Bu gruba yaptığınız başvuru reddedilmiştir.</p>
+        <p class="auth__switch"><a href="/">Ana sayfaya dön</a></p>
+      {% elif membership_status == 'active' %}
+        <p class="auth__switch"><a href="/groups/{{ group_id }}">Gruba git</a></p>
+      {% else %}
+        <form class="auth-form" method="post" action="/join/{{ invite_code }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+          <fieldset
+            class="auth-form__fieldset"
+            aria-describedby="role-help{% if errors.get('role') %} role-error{% endif %}"
+          >
+            <legend>Katılım rolünüzü seçin</legend>
+            {% for value, label, description in role_options %}
+              <div class="auth-form__checkbox">
+                <input
+                  id="role_{{ value }}"
+                  name="role"
+                  type="radio"
+                  value="{{ value }}"
+                  {% if selected_role == value %}checked{% endif %}
+                  {% if errors.get('role') %}aria-invalid="true"{% endif %}
+                  required
+                >
+                <label for="role_{{ value }}">{{ label }} — {{ description }}</label>
+              </div>
+            {% endfor %}
+            <p id="role-help" class="auth-form__hint">
+              Tüketici olarak doğrudan katılırsınız; üretici başvurusu Grup Yöneticisi onayına tabidir.
+            </p>
+            {% if errors.get('role') %}
+              <p id="role-error" class="auth-form__error">{{ errors['role'] }}</p>
+            {% endif %}
+          </fieldset>
+
+          <button type="submit">Gruba katıl</button>
+        </form>
+      {% endif %}
+    {% endif %}
+  </div>
+{% endblock %}
