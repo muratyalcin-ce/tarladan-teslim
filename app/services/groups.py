@@ -4,13 +4,15 @@ import secrets
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.models.group_pickup_days import GroupPickupDay
 from app.models.groups import Group
 from app.models.memberships import Membership
-from app.permissions import ROLE_MANAGER, STATUS_ACTIVE
+from app.permissions import ROLE_CONSUMER, ROLE_MANAGER, ROLE_PRODUCER, STATUS_ACTIVE
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +27,24 @@ MIN_PICKUP_DAYS = 2
 MAX_PICKUP_DAYS = 3
 MIN_WEEKDAY = 1
 MAX_WEEKDAY = 7
+
+# Values match GroupPickupDay.weekday (ISO: 1 = Monday ... 7 = Sunday).
+WEEKDAYS: tuple[tuple[int, str], ...] = (
+    (1, "Pazartesi"),
+    (2, "Salı"),
+    (3, "Çarşamba"),
+    (4, "Perşembe"),
+    (5, "Cuma"),
+    (6, "Cumartesi"),
+    (7, "Pazar"),
+)
+WEEKDAY_LABELS: dict[int, str] = dict(WEEKDAYS)
+
+ROLE_LABELS: dict[str, str] = {
+    ROLE_MANAGER: "Grup Yöneticisi",
+    ROLE_PRODUCER: "Üretici",
+    ROLE_CONSUMER: "Tüketici",
+}
 
 # Group.invite_code is String(64); 24 random bytes encode to 32 URL-safe chars (192 bits).
 INVITE_CODE_BYTES = 24
@@ -46,6 +66,17 @@ class GroupCreationResult:
         return self.group is not None
 
 
+@dataclass(slots=True)
+class GroupUpdateResult:
+    group: Group | None = None
+    field_errors: dict[str, str] = field(default_factory=dict)
+    error: str | None = None
+
+    @property
+    def is_success(self) -> bool:
+        return self.group is not None
+
+
 def generate_invite_code() -> str:
     """Generate a cryptographically secure URL-safe invite code."""
     return secrets.token_urlsafe(INVITE_CODE_BYTES)
@@ -54,6 +85,29 @@ def generate_invite_code() -> str:
 def build_invite_path(invite_code: str) -> str:
     """Build the relative invite path for a group's invite code."""
     return f"/join/{invite_code}"
+
+
+def get_role_label(role: str) -> str:
+    """Return the Turkish display label for a membership role."""
+    return ROLE_LABELS.get(role, role)
+
+
+def format_pickup_day_labels(group: Group) -> list[str]:
+    """Return the group's pickup days as sorted Turkish weekday labels."""
+    sorted_weekdays = sorted(day.weekday for day in group.pickup_days)
+    return [WEEKDAY_LABELS[weekday] for weekday in sorted_weekdays if weekday in WEEKDAY_LABELS]
+
+
+async def get_group_with_pickup_days(
+    db: AsyncSession,
+    *,
+    group_id: int,
+) -> Group | None:
+    """Fetch a group together with its pickup days."""
+    result = await db.execute(
+        select(Group).options(selectinload(Group.pickup_days)).where(Group.id == group_id)
+    )
+    return result.scalar_one_or_none()
 
 
 def parse_preserved_pickup_days(raw_pickup_days: Sequence[str] | None) -> list[int]:
@@ -77,6 +131,7 @@ def _validate_group_input(
     pickup_point: str,
     pickup_days: Sequence[str] | None,
     pickup_window_days: str,
+    allow_default_window: bool = True,
 ) -> tuple[str, str, list[int], int, dict[str, str]]:
     field_errors: dict[str, str] = {}
 
@@ -102,7 +157,10 @@ def _validate_group_input(
 
     raw_window = pickup_window_days.strip()
     parsed_window_days = DEFAULT_PICKUP_WINDOW_DAYS
-    if raw_window:
+    if not raw_window:
+        if not allow_default_window:
+            field_errors["pickup_window_days"] = "Alma süresi zorunludur."
+    else:
         if not _ASCII_INT_RE.match(raw_window):
             field_errors["pickup_window_days"] = (
                 f"Alma süresi {MIN_PICKUP_WINDOW_DAYS} ile {MAX_PICKUP_WINDOW_DAYS} "
@@ -222,3 +280,58 @@ async def create_group(
 
     logger.warning("Group creation exhausted invite code retry attempts")
     return GroupCreationResult(error=UNEXPECTED_ERROR_MESSAGE)
+
+
+async def update_group_settings(
+    db: AsyncSession,
+    *,
+    group: Group,
+    name: str,
+    pickup_point: str,
+    pickup_days: Sequence[str] | None,
+    pickup_window_days: str,
+) -> GroupUpdateResult:
+    """Validate input and update a group's settings and pickup days atomically."""
+    (
+        cleaned_name,
+        cleaned_pickup_point,
+        parsed_days,
+        parsed_window_days,
+        field_errors,
+    ) = _validate_group_input(
+        name=name,
+        pickup_point=pickup_point,
+        pickup_days=pickup_days,
+        pickup_window_days=pickup_window_days,
+        allow_default_window=False,
+    )
+    if field_errors:
+        return GroupUpdateResult(field_errors=field_errors)
+
+    group.name = cleaned_name
+    group.pickup_point = cleaned_pickup_point
+    group.pickup_window_days = parsed_window_days
+
+    target_days = set(parsed_days)
+    existing_by_day = {day.weekday: day for day in group.pickup_days}
+
+    for existing_day in list(group.pickup_days):
+        if existing_day.weekday not in target_days:
+            group.pickup_days.remove(existing_day)
+
+    for weekday in parsed_days:
+        if weekday not in existing_by_day:
+            group.pickup_days.append(GroupPickupDay(weekday=weekday))
+
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        logger.warning("Group update integrity error: %s", type(exc).__name__)
+        return GroupUpdateResult(error=UNEXPECTED_ERROR_MESSAGE)
+    except SQLAlchemyError as exc:
+        await db.rollback()
+        logger.warning("Group update database error: %s", type(exc).__name__)
+        return GroupUpdateResult(error=UNEXPECTED_ERROR_MESSAGE)
+
+    return GroupUpdateResult(group=group)
