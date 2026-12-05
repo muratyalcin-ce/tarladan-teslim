@@ -6,11 +6,11 @@
   {% set errors = field_errors | default({}) %}
   {% set selected_days = pickup_days_value | default([]) %}
   <div class="auth">
-    <p><a href="/groups/{{ group_id }}">‹ Grup</a></p>
     <h1>Grup ayarları</h1>
     <p class="lede">{{ group_name }}</p>
 
-    {% if error %}
+    {# Tek alan hatasında router aynı iletiyi error'a da koyar; o durumda ileti yalnız alanın altında gösterilir. #}
+    {% if error and error not in errors.values() %}
       <div class="flash-stack">
         <p class="flash flash--error" role="alert">{{ error }}</p>
       </div>

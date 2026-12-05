@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 import app.routers.groups as groups_router_module
-from app.errors import NOT_FOUND_MESSAGE, UNEXPECTED_ERROR_MESSAGE
+from app.errors import NOT_FOUND_MESSAGE, UNEXPECTED_ERROR_MESSAGE, VALIDATION_ERROR_MESSAGE
 from app.models.groups import Group
 from app.permissions import (
     ROLE_CONSUMER,
@@ -315,7 +315,8 @@ async def test_group_settings_get_prefills_values_for_manager(async_client, db_s
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     assert f'action="/groups/{group.id}/settings"' in html
-    assert f'<a href="/groups/{group.id}">‹ Grup</a>' in html
+    assert f'<a href="/groups/{group.id}">Gruba dön</a>' in html
+    assert "‹ Grup" not in html
     assert 'name="name"' not in html
     assert 'name="pickup_point"' not in html
     assert 'value="Eryaman Grubu"' not in html
@@ -592,6 +593,147 @@ async def test_group_settings_post_validation_errors_return_422_and_preserve_val
     assert reloaded.pickup_point == "Başlangıç Noktası"
     assert reloaded.pickup_window_days == 5
     assert [day.weekday for day in reloaded.pickup_days] == [1, 4]
+
+
+async def _post_settings_as_manager(
+    async_client,
+    db_session,
+    monkeypatch,
+    *,
+    pickup_days: list[str],
+    pickup_window_days: str,
+):
+    """Log in as the group's manager, post settings, and return (response, render context)."""
+    password = "GucluParola123!"
+    manager = await create_user(db_session, email="yonetici@example.com", password=password)
+    group = await create_group(
+        db_session,
+        creator=manager,
+        pickup_window_days=5,
+        weekdays=(1, 4),
+    )
+    await create_membership(
+        db_session,
+        user=manager,
+        group=group,
+        role=ROLE_MANAGER,
+        status=STATUS_ACTIVE,
+    )
+
+    await _login(async_client, email=manager.email, password=password)
+    csrf = await _get_settings_csrf(async_client, group_id=group.id)
+    captured = _capture_render_context(monkeypatch)
+
+    response = await async_client.post(
+        f"/groups/{group.id}/settings",
+        data={
+            "pickup_days": pickup_days,
+            "pickup_window_days": pickup_window_days,
+            "csrf_token": csrf,
+        },
+        follow_redirects=False,
+    )
+    return response, captured[-1]
+
+
+def _is_day_checked(html: str, day: int) -> bool:
+    return re.search(rf'id="pickup_days_{day}"[^>]*checked', html, re.DOTALL) is not None
+
+
+async def test_group_settings_post_invalid_window_shows_field_error_and_keeps_days(
+    async_client,
+    db_session,
+    monkeypatch,
+):
+    """FR-4.10.8/9/10: 422, message under the window field, selected days kept."""
+    response, ctx = await _post_settings_as_manager(
+        async_client,
+        db_session,
+        monkeypatch,
+        pickup_days=["2", "5"],
+        pickup_window_days="8",
+    )
+    html = response.text
+
+    assert response.status_code == 422
+    message = ctx["field_errors"]["pickup_window_days"]
+    assert f'<p id="pickup_window_days-error" class="auth-form__error">{message}</p>' in html
+    assert re.search(r'id="pickup_window_days"[^>]*aria-invalid="true"', html, re.DOTALL)
+    assert re.search(r'id="pickup_window_days"[^>]*value="8"', html, re.DOTALL)
+    for day in (2, 5):
+        assert _is_day_checked(html, day)
+    for day in (1, 3, 4, 6, 7):
+        assert not _is_day_checked(html, day)
+
+
+async def test_group_settings_post_single_day_shows_field_error_and_keeps_window(
+    async_client,
+    db_session,
+    monkeypatch,
+):
+    """FR-4.2.10 + FR-4.10.9/10: one pickup day → 422, message under days, window kept."""
+    response, ctx = await _post_settings_as_manager(
+        async_client,
+        db_session,
+        monkeypatch,
+        pickup_days=["1"],
+        pickup_window_days="4",
+    )
+    html = response.text
+
+    assert response.status_code == 422
+    message = ctx["field_errors"]["pickup_days"]
+    assert f'<p id="pickup_days-error" class="auth-form__error">{message}</p>' in html
+    assert re.search(r'id="pickup_window_days"[^>]*value="4"', html, re.DOTALL)
+    assert _is_day_checked(html, 1)
+
+
+async def test_group_settings_post_single_field_error_is_shown_once(
+    async_client,
+    db_session,
+    monkeypatch,
+):
+    """A single field error appears only under its field, not repeated at the top."""
+    response, ctx = await _post_settings_as_manager(
+        async_client,
+        db_session,
+        monkeypatch,
+        pickup_days=["2", "5"],
+        pickup_window_days="8",
+    )
+
+    assert response.status_code == 422
+    message = ctx["field_errors"]["pickup_window_days"]
+    assert ctx["error"] == message
+    assert response.text.count(message) == 1
+    assert "flash--error" not in response.text
+
+
+async def test_group_settings_post_multiple_errors_show_summary_and_field_errors(
+    async_client,
+    db_session,
+    monkeypatch,
+):
+    """Two invalid fields: summary at the top, each field message under its own field."""
+    response, ctx = await _post_settings_as_manager(
+        async_client,
+        db_session,
+        monkeypatch,
+        pickup_days=["1"],
+        pickup_window_days="0",
+    )
+    html = response.text
+
+    assert response.status_code == 422
+    assert set(ctx["field_errors"]) == {"pickup_days", "pickup_window_days"}
+    assert re.search(
+        rf'class="flash flash--error"[^>]*>\s*{re.escape(VALIDATION_ERROR_MESSAGE)}\s*</p>',
+        html,
+    )
+    days_message = ctx["field_errors"]["pickup_days"]
+    window_message = ctx["field_errors"]["pickup_window_days"]
+    assert f'<p id="pickup_days-error" class="auth-form__error">{days_message}</p>' in html
+    assert f'<p id="pickup_window_days-error" class="auth-form__error">{window_message}</p>' in html
 
 
 @pytest.mark.parametrize(
