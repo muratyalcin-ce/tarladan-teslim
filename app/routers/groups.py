@@ -151,6 +151,13 @@ async def group_detail_page(
     group = await get_group_with_pickup_days(db, group_id=membership.group_id)
 
     is_manager = membership.role == ROLE_MANAGER
+    # Full invite URL (scheme + host) for the manager to share; behind nginx the
+    # scheme comes from X-Forwarded-Proto (uvicorn proxy_headers, FORWARDED_ALLOW_IPS).
+    invite_url = (
+        str(request.base_url).rstrip("/") + build_invite_path(group.invite_code)
+        if is_manager
+        else None
+    )
     # Pass only display fields, never the ORM object: invite_code must not reach
     # the template context of non-manager members (FR-4.2.17).
     return render(
@@ -164,7 +171,7 @@ async def group_detail_page(
             "pickup_day_labels": format_pickup_day_labels(group),
             "is_manager": is_manager,
             "role_label": get_role_label(membership.role),
-            "invite_path": build_invite_path(group.invite_code) if is_manager else None,
+            "invite_url": invite_url,
         },
         headers=NO_STORE_HEADERS,
     )

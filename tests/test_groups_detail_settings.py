@@ -125,7 +125,8 @@ async def test_group_detail_shows_manager_info_invite_and_settings_link(async_cl
     assert "Salı, Cuma" in response.text
     assert "5 gün" in response.text
     assert "Grup Yöneticisi" in response.text
-    assert build_invite_path(group.invite_code) in response.text
+    assert "Davet bağlantısı" in response.text
+    assert f"http://testserver/join/{group.invite_code}" in response.text
     assert f'href="/groups/{group.id}/settings"' in response.text
 
 
@@ -171,6 +172,8 @@ async def test_group_detail_hides_manager_links_from_non_manager_members(
     assert expected_label in response.text
     assert f'href="/groups/{group.id}/settings"' not in response.text
     assert build_invite_path(group.invite_code) not in response.text
+    assert group.invite_code not in response.text
+    assert "Davet bağlantısı" not in response.text
 
 
 @pytest.mark.parametrize("role", [ROLE_PRODUCER, ROLE_CONSUMER])
@@ -202,7 +205,7 @@ async def test_group_detail_context_has_no_invite_code_for_non_managers(
     ctx = captured[-1]
     assert "group" not in ctx
     assert "membership" not in ctx
-    assert ctx["invite_path"] is None
+    assert ctx["invite_url"] is None
     for key, value in ctx.items():
         assert not isinstance(value, Group), key
         assert invite_code not in str(value), key
