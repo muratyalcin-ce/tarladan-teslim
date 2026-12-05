@@ -7,7 +7,8 @@
   <div class="auth">
     <h1>Gruba katıl</h1>
 
-    {% if error %}
+    {# Router aynı iletiyi error'a da koyar; alan hatasıysa ileti yalnız alanın altında gösterilir. #}
+    {% if error and error not in errors.values() %}
       <div class="flash-stack">
         <p class="flash flash--error" role="alert">{{ error }}</p>
       </div>
