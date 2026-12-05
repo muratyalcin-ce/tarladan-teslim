@@ -8,16 +8,14 @@ from app.csrf import validate_csrf
 from app.db import get_session
 from app.models.groups import Group
 from app.models.users import User
-from app.permissions import STATUS_ACTIVE, build_login_url_for_request, require_user
+from app.permissions import STATUS_ACTIVE, require_user
 from app.services.memberships import (
     INVALID_INVITE_MESSAGE,
     JOIN_ROLE_OPTIONS,
     JOINABLE_ROLES,
     UNEXPECTED_ERROR_MESSAGE,
-    format_pickup_day_labels,
     get_group_by_invite_code,
     get_membership_for_user,
-    get_role_label,
     join_group_by_invite,
 )
 from app.session import get_current_user
@@ -35,8 +33,6 @@ def _group_context(group: Group) -> dict[str, object]:
         "group_id": group.id,
         "group_name": group.name,
         "pickup_point": group.pickup_point,
-        "pickup_window_days": group.pickup_window_days,
-        "pickup_day_labels": format_pickup_day_labels(group),
         "invite_code": group.invite_code,
         "role_options": JOIN_ROLE_OPTIONS,
     }
@@ -49,13 +45,7 @@ async def join_group_page(
     db: Annotated[AsyncSession, Depends(get_session)],
     current_user: Annotated[User | None, Depends(get_current_user)],
 ):
-    """Redirect anonymous users to login; show join form or existing membership status."""
-    if current_user is None:
-        return RedirectResponse(
-            url=build_login_url_for_request(request),
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
-
+    """Show the invite page; anonymous users get login/register links, members the join form."""
     group = await get_group_by_invite_code(db, invite_code=invite_code)
     if group is None:
         return render(
@@ -66,6 +56,18 @@ async def join_group_page(
                 "error": INVALID_INVITE_MESSAGE,
             },
             status_code=status.HTTP_404_NOT_FOUND,
+            headers=NO_STORE_HEADERS,
+        )
+
+    if current_user is None:
+        # FR-4.3.5/6: login and register links carry the invite path back via next.
+        return render(
+            request,
+            "groups/join.html",
+            {
+                **_group_context(group),
+                "next_url": f"/join/{group.invite_code}",
+            },
             headers=NO_STORE_HEADERS,
         )
 
@@ -86,9 +88,6 @@ async def join_group_page(
         {
             **_group_context(group),
             "membership_status": membership.status if membership is not None else None,
-            "membership_role_label": (
-                get_role_label(membership.role) if membership is not None else None
-            ),
             "selected_role": "",
         },
         headers=NO_STORE_HEADERS,
@@ -174,9 +173,6 @@ async def join_group_submit(
                 **base_context,
                 "error": result.conflict_message,
                 "membership_status": existing.status if existing is not None else None,
-                "membership_role_label": (
-                    get_role_label(existing.role) if existing is not None else None
-                ),
             },
             status_code=status.HTTP_409_CONFLICT,
             headers=NO_STORE_HEADERS,

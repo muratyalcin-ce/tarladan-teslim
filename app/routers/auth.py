@@ -27,11 +27,14 @@ def _is_checked(value: str) -> bool:
 async def register_page(
     request: Request,
     current_user: Annotated[User | None, Depends(get_current_user)],
+    next_param: Annotated[str | None, Query(alias="next")] = None,
 ):
     """Render the registration form or redirect authenticated users to the home page."""
     if current_user is not None:
         return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
-    return render(request, "auth/register.html", headers=NO_STORE_HEADERS)
+    safe_next = get_safe_next_url(next_param)
+    context = {"next_url": safe_next} if safe_next else None
+    return render(request, "auth/register.html", context, headers=NO_STORE_HEADERS)
 
 
 @router.post("/register", response_class=HTMLResponse)
@@ -45,13 +48,16 @@ async def register_submit(
     password_confirm: Annotated[str, Form()] = "",
     kvkk_accepted: Annotated[str, Form()] = "",
     csrf_token: Annotated[str, Form()] = "",
+    next_form: Annotated[str, Form(alias="next")] = "",
 ):
     """Validate CSRF and input, create the user account, and start a signed session."""
     accepted = _is_checked(kvkk_accepted)
+    safe_next = get_safe_next_url(next_form)
     preserved = {
         "display_name_value": display_name.strip(),
         "email_value": email.strip(),
         "kvkk_accepted": accepted,
+        **({"next_url": safe_next} if safe_next else {}),
     }
 
     if not validate_csrf(request, csrf_token):
@@ -102,7 +108,10 @@ async def register_submit(
 
     request.session.clear()
     request.session["user_id"] = result.user.id
-    return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse(
+        url=resolve_next_url(safe_next),
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
 
 
 @router.get("/login", response_class=HTMLResponse)

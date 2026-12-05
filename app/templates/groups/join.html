@@ -21,27 +21,32 @@
       <dl>
         <dt>Teslim noktası</dt>
         <dd>{{ pickup_point }}</dd>
-
-        <dt>Haftalık teslim günleri</dt>
-        <dd>{{ pickup_day_labels | join(', ') }}</dd>
-
-        <dt>Alma süresi</dt>
-        <dd>{{ pickup_window_days }} gün</dd>
       </dl>
 
-      {% if membership_status == 'pending' %}
+      {% if not current_user %}
+        <p>Gruba katılmak için giriş yapın ya da yeni hesap oluşturun.</p>
+        <p class="auth__switch">
+          <a href="/login?next={{ next_url | urlencode }}">Giriş yap</a>
+          ·
+          <a href="/register?next={{ next_url | urlencode }}">Kayıt ol</a>
+        </p>
+      {% elif membership_status == 'pending' %}
         <div class="flash-stack">
           <p class="flash flash--info" role="status">
             Üretici başvurunuz alındı; Grup Yöneticisinin onayı bekleniyor.
           </p>
         </div>
         <p class="auth__switch"><a href="/">Ana sayfaya dön</a></p>
-      {% elif membership_status == 'rejected' %}
-        <p class="lede">Bu gruba yaptığınız başvuru reddedilmiştir.</p>
-        <p class="auth__switch"><a href="/">Ana sayfaya dön</a></p>
       {% elif membership_status == 'active' %}
         <p class="auth__switch"><a href="/groups/{{ group_id }}">Gruba git</a></p>
       {% else %}
+        {% if membership_status == 'rejected' %}
+          <div class="flash-stack">
+            <p class="flash flash--info" role="status">
+              Bu gruba yaptığınız başvuru reddedilmiştir. Aşağıdan yeniden katılabilirsiniz.
+            </p>
+          </div>
+        {% endif %}
         <form class="auth-form" method="post" action="/join/{{ invite_code }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
