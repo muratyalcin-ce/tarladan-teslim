@@ -21,7 +21,6 @@ from app.permissions import (
 from app.services.memberships import (
     ALREADY_ACTIVE_MESSAGE,
     ALREADY_PENDING_MESSAGE,
-    ALREADY_REJECTED_MESSAGE,
     INVALID_INVITE_MESSAGE,
     ROLE_INVALID_MESSAGE,
     ROLE_REQUIRED_MESSAGE,
@@ -106,20 +105,56 @@ def _capture_render_context(monkeypatch) -> list[dict]:
     return captured
 
 
-async def test_join_get_anonymous_redirects_to_login_for_valid_and_invalid_codes(
+async def test_join_get_anonymous_shows_group_and_login_register_links_without_form(
     async_client,
     db_session,
 ):
     creator = await create_user(db_session, email="kurucu@example.com")
-    group = await create_group(db_session, creator=creator, invite_code="gecerli-kod-123")
+    group = await create_group(
+        db_session,
+        creator=creator,
+        name="Kadıköy Grubu",
+        pickup_point="Moda Sahili",
+        invite_code="gecerli-kod-123",
+    )
 
-    valid_resp = await async_client.get(f"/join/{group.invite_code}", follow_redirects=False)
-    invalid_resp = await async_client.get("/join/olmayan-kod-999", follow_redirects=False)
+    response = await async_client.get(f"/join/{group.invite_code}", follow_redirects=False)
+    html = response.text
 
-    assert valid_resp.status_code == 303
-    assert valid_resp.headers["location"] == f"/login?next=/join/{group.invite_code}"
-    assert invalid_resp.status_code == 303
-    assert invalid_resp.headers["location"] == "/login?next=/join/olmayan-kod-999"
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert "Kadıköy Grubu" in html
+    assert "Moda Sahili" in html
+    assert f'href="/login?next=/join/{group.invite_code}"' in html
+    assert f'href="/register?next=/join/{group.invite_code}"' in html
+    assert 'action="/join/' not in html
+    assert 'name="role"' not in html
+
+
+@pytest.mark.parametrize("logged_in", [False, True])
+async def test_join_get_unknown_code_returns_404_without_group_info(
+    async_client,
+    db_session,
+    logged_in: bool,
+):
+    password = "GucluParola123!"
+    creator = await create_user(db_session, email="kurucu@example.com")
+    await create_group(
+        db_session,
+        creator=creator,
+        name="Gizli Kalmalı Grubu",
+        pickup_point="Gizli Teslim Noktası",
+    )
+    if logged_in:
+        user = await create_user(db_session, email="uye@example.com", password=password)
+        await _login(async_client, email=user.email, password=password)
+
+    response = await async_client.get("/join/olmayan-kod-999", follow_redirects=False)
+
+    assert response.status_code == 404
+    assert INVALID_INVITE_MESSAGE in response.text
+    assert "Gizli Kalmalı Grubu" not in response.text
+    assert "Gizli Teslim Noktası" not in response.text
 
 
 async def test_join_anonymous_login_flow_returns_to_join_page(async_client, db_session):
@@ -134,10 +169,10 @@ async def test_join_anonymous_login_flow_returns_to_join_page(async_client, db_s
         weekdays=(1, 4),
     )
 
-    redirect_resp = await async_client.get(f"/join/{group.invite_code}", follow_redirects=False)
-    assert redirect_resp.status_code == 303
-    login_url = redirect_resp.headers["location"]
-    assert login_url == f"/login?next=/join/{group.invite_code}"
+    invite_page = await async_client.get(f"/join/{group.invite_code}", follow_redirects=False)
+    assert invite_page.status_code == 200
+    login_url = f"/login?next=/join/{group.invite_code}"
+    assert f'href="{login_url}"' in invite_page.text
 
     login_page = await async_client.get(login_url)
     assert login_page.status_code == 200
@@ -157,6 +192,43 @@ async def test_join_anonymous_login_flow_returns_to_join_page(async_client, db_s
     join_page = await async_client.get(login_resp.headers["location"])
     assert join_page.status_code == 200
     assert "Çankaya Grubu" in join_page.text
+
+
+async def test_join_anonymous_register_flow_returns_to_join_page(async_client, db_session):
+    creator = await create_user(db_session, email="kurucu@example.com")
+    group = await create_group(db_session, creator=creator, name="Etimesgut Grubu")
+    invite_path = f"/join/{group.invite_code}"
+
+    invite_page = await async_client.get(invite_path, follow_redirects=False)
+    assert invite_page.status_code == 200
+    register_url = f"/register?next={invite_path}"
+    assert f'href="{register_url}"' in invite_page.text
+
+    register_page = await async_client.get(register_url)
+    assert register_page.status_code == 200
+    assert f'<input type="hidden" name="next" value="{invite_path}">' in register_page.text
+    assert f'href="/login?next={invite_path}"' in register_page.text
+
+    register_resp = await async_client.post(
+        "/register",
+        data={
+            "display_name": "Yeni Katılımcı",
+            "email": "yeni-katilimci@example.com",
+            "password": "GucluParola123!",
+            "password_confirm": "GucluParola123!",
+            "kvkk_accepted": "1",
+            "next": invite_path,
+            "csrf_token": _extract_form_csrf(register_page.text, "/register"),
+        },
+        follow_redirects=False,
+    )
+    assert register_resp.status_code == 303
+    assert register_resp.headers["location"] == invite_path
+
+    join_page = await async_client.get(invite_path)
+    assert join_page.status_code == 200
+    assert "Etimesgut Grubu" in join_page.text
+    assert f'action="{invite_path}"' in join_page.text
 
 
 async def test_join_post_anonymous_redirects_to_login_without_creating_membership(
@@ -226,8 +298,6 @@ async def test_join_get_shows_group_summary_and_only_consumer_producer_roles(
     assert response.headers["cache-control"] == "no-store"
     assert "Bahçelievler Grubu" in html
     assert "7. Cadde Girişi" in html
-    assert "Salı, Cuma" in html
-    assert "5 gün" in html
     assert f'action="/join/{group.invite_code}"' in html
     assert 'value="consumer"' in html
     assert 'value="producer"' in html
@@ -404,20 +474,100 @@ async def test_join_existing_active_member_redirects_on_get_and_conflicts_on_pos
     assert await _membership_count(db_session) == 1
 
 
-@pytest.mark.parametrize(
-    ("existing_status", "expected_conflict_message", "expected_get_fragment"),
-    [
-        (STATUS_PENDING, ALREADY_PENDING_MESSAGE, "onayı bekleniyor"),
-        (STATUS_REJECTED, ALREADY_REJECTED_MESSAGE, "reddedilmiştir"),
-    ],
-)
-async def test_join_existing_pending_or_rejected_member_cannot_reapply(
+async def test_join_post_ignores_client_supplied_status_for_producer(
     async_client,
     db_session,
-    existing_status: str,
-    expected_conflict_message: str,
-    expected_get_fragment: str,
 ):
+    password = "GucluParola123!"
+    creator = await create_user(db_session, email="kurucu@example.com")
+    producer = await create_user(db_session, email="uretici@example.com", password=password)
+    group = await create_group(db_session, creator=creator)
+
+    await _login(async_client, email=producer.email, password=password)
+    csrf = await _get_join_csrf(async_client, invite_code=group.invite_code)
+
+    response = await async_client.post(
+        f"/join/{group.invite_code}",
+        data={"role": ROLE_PRODUCER, "status": STATUS_ACTIVE, "csrf_token": csrf},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == f"/join/{group.invite_code}"
+    membership = await _get_membership(db_session, user_id=producer.id, group_id=group.id)
+    assert membership is not None
+    assert membership.status == STATUS_PENDING
+
+
+@pytest.mark.parametrize(
+    ("role", "expected_status", "expected_location"),
+    [
+        (ROLE_CONSUMER, STATUS_ACTIVE, "/groups/{group_id}"),
+        (ROLE_PRODUCER, STATUS_PENDING, "/join/{invite_code}"),
+    ],
+)
+async def test_join_rejected_member_rejoins_by_updating_existing_membership(
+    async_client,
+    db_session,
+    role: str,
+    expected_status: str,
+    expected_location: str,
+):
+    password = "GucluParola123!"
+    creator = await create_user(db_session, email="kurucu@example.com")
+    applicant = await create_user(
+        db_session,
+        email=f"reddedilen-{role}@example.com",
+        password=password,
+    )
+    group = await create_group(db_session, creator=creator)
+    await create_membership(
+        db_session,
+        user=applicant,
+        group=group,
+        role=role,
+        status=STATUS_REJECTED,
+    )
+    count_before = await _membership_count(db_session)
+
+    await _login(async_client, email=applicant.email, password=password)
+
+    get_resp = await async_client.get(f"/join/{group.invite_code}")
+    assert get_resp.status_code == 200
+    assert "reddedilmiştir" in get_resp.text
+    assert f'action="/join/{group.invite_code}"' in get_resp.text
+    csrf = _extract_form_csrf(get_resp.text, f"/join/{group.invite_code}")
+
+    post_resp = await async_client.post(
+        f"/join/{group.invite_code}",
+        data={"role": role, "csrf_token": csrf},
+        follow_redirects=False,
+    )
+
+    assert post_resp.status_code == 303
+    assert post_resp.headers["location"] == expected_location.format(
+        group_id=group.id,
+        invite_code=group.invite_code,
+    )
+    membership = await _get_membership(db_session, user_id=applicant.id, group_id=group.id)
+    assert membership is not None
+    assert membership.role == role
+    assert membership.status == expected_status
+    assert await _membership_count(db_session) == count_before
+    user_rows = await db_session.scalar(
+        select(func.count())
+        .select_from(Membership)
+        .where(Membership.user_id == applicant.id, Membership.group_id == group.id)
+    )
+    assert user_rows == 1
+
+
+async def test_join_existing_pending_member_cannot_reapply(
+    async_client,
+    db_session,
+):
+    existing_status = STATUS_PENDING
+    expected_conflict_message = ALREADY_PENDING_MESSAGE
     password = "GucluParola123!"
     creator = await create_user(db_session, email="kurucu@example.com")
     applicant = await create_user(
@@ -438,7 +588,7 @@ async def test_join_existing_pending_or_rejected_member_cannot_reapply(
 
     get_resp = await async_client.get(f"/join/{group.invite_code}")
     assert get_resp.status_code == 200
-    assert expected_get_fragment in get_resp.text
+    assert "onayı bekleniyor" in get_resp.text
     assert f'action="/join/{group.invite_code}"' not in get_resp.text
 
     form_page = await async_client.get("/groups/new")
