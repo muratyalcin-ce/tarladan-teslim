@@ -6,10 +6,11 @@
     <meta name="description" content="Tarladan Teslim: üreticiden tüketiciye aracısız yerel gıda platformu.">
     <title>{% block title %}{{ app_name }}{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}">
-    {# htmx 2 varsayılanı 4xx/5xx yanıtlarını sayfaya koymaz. Yalnızca 409 (çakışma) iletisi ilgili parçada gösterilsin diye açılır; diğer kurallar htmx varsayılanıyla aynıdır. #}
-    <meta name="htmx-config" content='{"responseHandling":[{"code":"204","swap":false},{"code":"409","swap":true,"error":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":false,"error":true}]}'>
+    {# htmx 2 varsayılanı 4xx/5xx yanıtlarını sayfaya koymaz. Sunucunun Türkçe ileti döndürdüğü kodlar (403, 404, 409, 422, 500, 503) swap edilir ve hata olayı tetiklemez; satır yanıtları satıra, genel hata parçaları HX-Retarget ile #htmx-error alanına gider. Listede olmayan 4xx/5xx kodları htmx varsayılanı gibi swap edilmez; htmx-errors.js bunlarda bağlantı iletisini gösterir. #}
+    <meta name="htmx-config" content='{"responseHandling":[{"code":"204","swap":false},{"code":"403","swap":true,"error":false},{"code":"404","swap":true,"error":false},{"code":"409","swap":true,"error":false},{"code":"422","swap":true,"error":false},{"code":"500","swap":true,"error":false},{"code":"503","swap":true,"error":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":false,"error":true}]}'>
     <script src="{{ url_for('static', path='js/htmx.min.js') }}" defer></script>
     <script src="{{ url_for('static', path='js/password-toggle.js') }}" defer></script>
+    <script src="{{ url_for('static', path='js/htmx-errors.js') }}" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">İçeriğe geç</a>
@@ -78,6 +79,12 @@
     </header>
 
     <main id="main" class="container" tabindex="-1">
+      <div
+        id="htmx-error"
+        role="alert"
+        aria-live="assertive"
+        data-connection-error="{{ connection_error_message }}"
+      ></div>
       {% include "partials/flash.html" %}
       {% block content %}{% endblock %}
     </main>

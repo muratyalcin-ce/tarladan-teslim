@@ -1,4 +1,5 @@
-<li{% if application %} id="application-{{ application.membership_id }}"{% endif %}>
+{% set row_id = application.membership_id if application else membership_id %}
+<li{% if row_id %} id="application-{{ row_id }}"{% endif %}>
   {% if row_error %}
     <p class="flash flash--error" role="alert">{{ row_error }}</p>
   {% endif %}

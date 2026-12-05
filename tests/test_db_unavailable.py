@@ -186,6 +186,7 @@ async def test_connection_error_during_read_htmx_returns_fragment(
     assert response.status_code == 503
     assert CONNECTION_ERROR_MESSAGE in response.text
     assert "<html" not in response.text
+    assert response.headers["hx-retarget"] == "#htmx-error"
     _assert_no_internal_details(response.text)
 
 
@@ -240,6 +241,8 @@ async def test_connection_lost_on_commit_returns_503_and_rolls_back(
     assert response.headers["cache-control"] == "no-store"
     assert CONNECTION_ERROR_MESSAGE in response.text
     assert ("<html" in response.text) is not is_htmx
+    # htmx: the 503 goes to the shared message area instead of replacing the row.
+    assert (response.headers.get("hx-retarget") == "#htmx-error") is is_htmx
     _assert_no_internal_details(response.text)
 
     monkeypatch.undo()
