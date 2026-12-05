@@ -75,7 +75,9 @@ async def list_pending_producer_applications(
             Membership.role == ROLE_PRODUCER,
             Membership.status == STATUS_PENDING,
         )
-        .order_by(Membership.created_at.asc(), Membership.id.asc())
+        # FR-4.4.3: a rejected producer re-applies by updating the row in place, so the
+        # application time of a pending row is updated_at, not created_at.
+        .order_by(Membership.updated_at.asc(), Membership.id.asc())
     )
     rows = result.all()
     return [
@@ -85,7 +87,7 @@ async def list_pending_producer_applications(
             applicant_name=user.display_name,
             applicant_email=user.email,
             status=membership.status,
-            applied_at_label=format_datetime_tr(membership.created_at),
+            applied_at_label=format_datetime_tr(membership.updated_at),
         )
         for membership, user in rows
     ]
@@ -123,7 +125,7 @@ async def decide_producer_application(
         applicant_name=user.display_name,
         applicant_email=user.email,
         status=membership.status,
-        applied_at_label=format_datetime_tr(membership.created_at),
+        applied_at_label=format_datetime_tr(membership.updated_at),
     )
 
     if membership.status != STATUS_PENDING:

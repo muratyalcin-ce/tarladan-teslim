@@ -1,4 +1,5 @@
 import re
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import select
@@ -13,6 +14,7 @@ from app.permissions import (
     STATUS_ACTIVE,
     STATUS_PENDING,
     STATUS_REJECTED,
+    get_active_membership,
     is_active_member,
 )
 from app.services.applications import (
@@ -20,7 +22,9 @@ from app.services.applications import (
     ALREADY_REJECTED_MESSAGE,
     APPLICATION_NOT_FOUND_MESSAGE,
     UNEXPECTED_ERROR_MESSAGE,
+    format_datetime_tr,
 )
+from app.services.memberships import join_group_by_invite
 from tests.factories import create_group, create_membership, create_user
 
 
@@ -260,6 +264,14 @@ async def test_applications_get_shows_only_own_group_pending_producers(async_cli
     assert "Bekleyen Tüketici" not in html
     assert "Diğer Grup Üreticisi" not in html
 
+    # FR-4.4.3: application time is shown (gg.aa.yyyy ss:dd, UTC+03:00, K-034).
+    reloaded = await _reload_membership(db_session, pending_app.id)
+    assert format_datetime_tr(reloaded.updated_at) in html
+
+    # FR-4.4.7: htmx is configured to swap 409 responses into the row.
+    assert 'name="htmx-config"' in html
+    assert '{"code":"409","swap":true,"error":false}' in html
+
 
 async def test_applications_get_empty_state_for_manager(async_client, db_session):
     password = "GucluParola123!"
@@ -278,7 +290,7 @@ async def test_applications_get_empty_state_for_manager(async_client, db_session
 
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
-    assert "Onay bekleyen üretici başvurusu bulunmuyor." in response.text
+    assert "Bekleyen üretici başvurusu yok." in response.text
 
 
 @pytest.mark.parametrize("action", ["approve", "reject"])
@@ -662,3 +674,284 @@ async def test_application_decision_rolls_back_on_database_error(
     monkeypatch.undo()
     reloaded = await _reload_membership(db_session, application.id)
     assert reloaded.status == STATUS_PENDING
+
+
+@pytest.mark.parametrize("actor_kind", ["outsider", "other_group_manager"])
+async def test_applications_get_forbids_outsider_and_other_group_manager(
+    async_client,
+    db_session,
+    actor_kind: str,
+):
+    """FR-4.4.1: users without an active manager membership in the group get 403."""
+    password = "GucluParola123!"
+    manager_a = await create_user(db_session, email="yonetici-a@example.com")
+    actor = await create_user(db_session, email=f"{actor_kind}@example.com", password=password)
+    applicant = await create_user(db_session, email="uretici@example.com")
+
+    group_a = await create_group(db_session, creator=manager_a, name="Grup A")
+    await create_membership(
+        db_session,
+        user=manager_a,
+        group=group_a,
+        role=ROLE_MANAGER,
+        status=STATUS_ACTIVE,
+    )
+    await create_membership(
+        db_session,
+        user=applicant,
+        group=group_a,
+        role=ROLE_PRODUCER,
+        status=STATUS_PENDING,
+    )
+    if actor_kind == "other_group_manager":
+        group_b = await create_group(db_session, creator=actor, name="Grup B")
+        await create_membership(
+            db_session,
+            user=actor,
+            group=group_b,
+            role=ROLE_MANAGER,
+            status=STATUS_ACTIVE,
+        )
+
+    await _login(async_client, email=actor.email, password=password)
+    response = await async_client.get(f"/groups/{group_a.id}/applications")
+
+    assert response.status_code == 403
+    assert "uretici@example.com" not in response.text
+
+
+@pytest.mark.parametrize("action", ["approve", "reject"])
+async def test_non_manager_cannot_decide_other_group_application(
+    async_client,
+    db_session,
+    action: str,
+):
+    """FR-4.4.9: a non-manager gets 403 (not 404) for another group's record; no change."""
+    password = "GucluParola123!"
+    manager_a = await create_user(db_session, email="yonetici-a@example.com")
+    manager_b = await create_user(db_session, email="yonetici-b@example.com")
+    consumer = await create_user(db_session, email="tuketici@example.com", password=password)
+    applicant = await create_user(db_session, email="uretici-b@example.com")
+
+    group_a = await create_group(db_session, creator=manager_a, name="Grup A")
+    group_b = await create_group(db_session, creator=manager_b, name="Grup B")
+    await create_membership(
+        db_session,
+        user=consumer,
+        group=group_a,
+        role=ROLE_CONSUMER,
+        status=STATUS_ACTIVE,
+    )
+    group_b_app = await create_membership(
+        db_session,
+        user=applicant,
+        group=group_b,
+        role=ROLE_PRODUCER,
+        status=STATUS_PENDING,
+    )
+
+    await _login(async_client, email=consumer.email, password=password)
+    csrf = await _get_session_csrf(async_client)
+
+    via_own_group = await async_client.post(
+        f"/groups/{group_a.id}/applications/{group_b_app.id}/{action}",
+        data={"csrf_token": csrf},
+    )
+    via_other_group = await async_client.post(
+        f"/groups/{group_b.id}/applications/{group_b_app.id}/{action}",
+        data={"csrf_token": csrf},
+        headers={"HX-Request": "true"},
+    )
+
+    assert via_own_group.status_code == 403
+    assert via_other_group.status_code == 403
+    assert (await _reload_membership(db_session, group_b_app.id)).status == STATUS_PENDING
+
+
+async def test_reapplied_producer_shows_new_application_time(async_client, db_session):
+    """FR-4.4.3: after rejected -> re-application, the list shows the new application time."""
+    password = "GucluParola123!"
+    manager = await create_user(db_session, email="yonetici@example.com", password=password)
+    applicant = await create_user(
+        db_session,
+        email="yeniden@example.com",
+        display_name="Yeniden Başvuran",
+    )
+    group = await create_group(db_session, creator=manager)
+    await create_membership(
+        db_session,
+        user=manager,
+        group=group,
+        role=ROLE_MANAGER,
+        status=STATUS_ACTIVE,
+    )
+    application = await create_membership(
+        db_session,
+        user=applicant,
+        group=group,
+        role=ROLE_PRODUCER,
+        status=STATUS_REJECTED,
+    )
+
+    # First application and rejection happened long ago (01.01.2026 12:00 in UTC+03:00).
+    old_time = datetime(2026, 1, 1, 9, 0, tzinfo=UTC)
+    old_label = format_datetime_tr(old_time)
+    application.created_at = old_time
+    application.updated_at = old_time
+    await db_session.commit()
+
+    result = await join_group_by_invite(
+        db_session,
+        user_id=applicant.id,
+        group_id=group.id,
+        role=ROLE_PRODUCER,
+    )
+    assert result.membership is not None
+
+    reloaded = await _reload_membership(db_session, application.id)
+    assert reloaded.status == STATUS_PENDING
+    assert reloaded.created_at == old_time
+    assert reloaded.updated_at > old_time
+
+    await _login(async_client, email=manager.email, password=password)
+    response = await async_client.get(f"/groups/{group.id}/applications")
+
+    assert response.status_code == 200
+    assert "Yeniden Başvuran" in response.text
+    assert format_datetime_tr(reloaded.updated_at) in response.text
+    assert old_label not in response.text
+
+
+@pytest.mark.parametrize("is_htmx", [False, True])
+async def test_decide_twice_end_to_end_returns_409(
+    async_client,
+    db_session,
+    is_htmx: bool,
+):
+    """FR-4.4.7: approve -> approve and approve -> reject both give 409; status stays active."""
+    password = "GucluParola123!"
+    manager = await create_user(db_session, email="yonetici@example.com", password=password)
+    applicant = await create_user(db_session, email="uretici@example.com")
+    group = await create_group(db_session, creator=manager)
+    await create_membership(
+        db_session,
+        user=manager,
+        group=group,
+        role=ROLE_MANAGER,
+        status=STATUS_ACTIVE,
+    )
+    application = await create_membership(
+        db_session,
+        user=applicant,
+        group=group,
+        role=ROLE_PRODUCER,
+        status=STATUS_PENDING,
+    )
+
+    await _login(async_client, email=manager.email, password=password)
+    list_page = await async_client.get(f"/groups/{group.id}/applications")
+    approve_action = f"/groups/{group.id}/applications/{application.id}/approve"
+    reject_action = f"/groups/{group.id}/applications/{application.id}/reject"
+    csrf = _extract_form_csrf(list_page.text, approve_action)
+    headers = {"HX-Request": "true"} if is_htmx else {}
+
+    first = await async_client.post(
+        approve_action,
+        data={"csrf_token": csrf},
+        headers=headers,
+        follow_redirects=False,
+    )
+    assert first.status_code == (200 if is_htmx else 303)
+
+    second_approve = await async_client.post(
+        approve_action,
+        data={"csrf_token": csrf},
+        headers=headers,
+        follow_redirects=False,
+    )
+    then_reject = await async_client.post(
+        reject_action,
+        data={"csrf_token": csrf},
+        headers=headers,
+        follow_redirects=False,
+    )
+
+    for response in (second_approve, then_reject):
+        assert response.status_code == 409
+        assert ALREADY_APPROVED_MESSAGE in response.text
+        if is_htmx:
+            # The swapped row keeps its id so hx-target="closest li" still matches.
+            assert f'id="application-{application.id}"' in response.text
+            assert "<!doctype html>" not in response.text.lower()
+            assert "/approve" not in response.text
+            assert "/reject" not in response.text
+
+    assert (await _reload_membership(db_session, application.id)).status == STATUS_ACTIVE
+
+
+async def test_active_membership_reflects_application_decision(async_client, db_session):
+    """FR-4.4.12/13: approved producer has an active membership; pending/rejected do not."""
+    password = "GucluParola123!"
+    manager = await create_user(db_session, email="yonetici@example.com", password=password)
+    approved_user = await create_user(db_session, email="onaylanan@example.com")
+    pending_user = await create_user(db_session, email="bekleyen@example.com")
+    rejected_user = await create_user(db_session, email="reddedilen@example.com")
+    group = await create_group(db_session, creator=manager)
+    await create_membership(
+        db_session,
+        user=manager,
+        group=group,
+        role=ROLE_MANAGER,
+        status=STATUS_ACTIVE,
+    )
+    to_approve = await create_membership(
+        db_session,
+        user=approved_user,
+        group=group,
+        role=ROLE_PRODUCER,
+        status=STATUS_PENDING,
+    )
+    await create_membership(
+        db_session,
+        user=pending_user,
+        group=group,
+        role=ROLE_PRODUCER,
+        status=STATUS_PENDING,
+    )
+    await create_membership(
+        db_session,
+        user=rejected_user,
+        group=group,
+        role=ROLE_PRODUCER,
+        status=STATUS_REJECTED,
+    )
+
+    assert (
+        await get_active_membership(db_session, user_id=approved_user.id, group_id=group.id) is None
+    )
+
+    await _login(async_client, email=manager.email, password=password)
+    list_page = await async_client.get(f"/groups/{group.id}/applications")
+    approve_action = f"/groups/{group.id}/applications/{to_approve.id}/approve"
+    response = await async_client.post(
+        approve_action,
+        data={"csrf_token": _extract_form_csrf(list_page.text, approve_action)},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+
+    approved = await get_active_membership(
+        db_session,
+        user_id=approved_user.id,
+        group_id=group.id,
+    )
+    assert approved is not None
+    assert approved.id == to_approve.id
+    assert approved.role == ROLE_PRODUCER
+
+    assert (
+        await get_active_membership(db_session, user_id=pending_user.id, group_id=group.id) is None
+    )
+    assert (
+        await get_active_membership(db_session, user_id=rejected_user.id, group_id=group.id) is None
+    )
