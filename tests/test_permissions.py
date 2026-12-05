@@ -6,7 +6,7 @@ from fastapi import Depends, FastAPI
 from fastapi.staticfiles import StaticFiles
 from httpx import ASGITransport, AsyncClient
 
-from app.errors import register_exception_handlers
+from app.errors import NOT_FOUND_MESSAGE, register_exception_handlers
 from app.main import BASE_DIR
 from app.models.memberships import Membership
 from app.permissions import (
@@ -260,7 +260,8 @@ async def test_group_dependencies_enforce_membership_and_manager_role(
         }
 
 
-async def test_non_member_other_group_manager_and_missing_group_receive_403(db_session):
+async def test_non_member_and_other_group_manager_receive_403(db_session):
+    """FR-4.10.3: the group exists but the user has no active membership in it."""
     password = "GucluParola123!"
     creator = await create_user(db_session, email="kurucu@example.com", password=password)
     other_manager = await create_user(
@@ -285,8 +286,29 @@ async def test_non_member_other_group_manager_and_missing_group_receive_403(db_s
         for url in [
             f"/test-groups/{group_a.id}",
             f"/test-groups/{group_a.id}/settings",
-            "/test-groups/999999",
-            "/test-groups/999999/settings",
         ]:
             response = await client.get(url, follow_redirects=False)
             assert response.status_code == 403
+
+
+async def test_missing_group_returns_404_with_not_found_message(db_session):
+    """FR-4.10.4: a group that does not exist gives 404, checked before membership."""
+    password = "GucluParola123!"
+    manager = await create_user(db_session, email="yonetici@example.com", password=password)
+    group = await create_group(db_session, creator=manager)
+    await create_membership(
+        db_session,
+        user=manager,
+        group=group,
+        role=ROLE_MANAGER,
+        status=STATUS_ACTIVE,
+    )
+
+    transport = ASGITransport(app=_build_test_app())
+    async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        await _login(client, email=manager.email, password=password)
+
+        for url in ["/test-groups/999999", "/test-groups/999999/settings"]:
+            response = await client.get(url, follow_redirects=False)
+            assert response.status_code == 404
+            assert NOT_FOUND_MESSAGE in response.text

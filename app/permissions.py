@@ -5,7 +5,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
-from app.errors import FORBIDDEN_MESSAGE
+from app.errors import FORBIDDEN_MESSAGE, NOT_FOUND_MESSAGE
+from app.models.groups import Group
 from app.models.memberships import Membership
 from app.models.users import User
 from app.security import build_login_redirect_url
@@ -86,7 +87,19 @@ async def require_active_member(
     db: Annotated[AsyncSession, Depends(get_session)],
     current_user: Annotated[User, Depends(require_user)],
 ) -> Membership:
-    """Require an active membership in the target group, otherwise raise HTTP 403."""
+    """Require an active membership in the target group.
+
+    A missing group raises HTTP 404 (FR-4.10.4); an existing group without an
+    active membership raises HTTP 403 (FR-4.10.3). Both are read from the
+    database on every request (FR-4.10.2).
+    """
+    group_exists = await db.scalar(select(Group.id).where(Group.id == group_id))
+    if group_exists is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=NOT_FOUND_MESSAGE,
+        )
+
     membership = await get_active_membership(
         db,
         user_id=current_user.id,
