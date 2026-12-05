@@ -3,34 +3,62 @@
 {% block title %}Grup Oluştur · {{ app_name }}{% endblock %}
 
 {% block content %}
+  {% set errors = field_errors | default({}) %}
+  {% set selected_days = pickup_days_value | default([]) %}
   <div class="auth">
     <h1>Grup oluştur</h1>
     <p class="lede">Grubunuzun adını, teslim noktasını, haftalık teslim günlerini ve alma süresini belirleyin.</p>
+
+    {# Tek alan hatasında router aynı iletiyi error'a da koyar; o durumda ileti yalnız alanın altında gösterilir. #}
+    {% if error and error not in errors.values() %}
+      <div class="flash-stack">
+        <p class="flash flash--error" role="alert">{{ error }}</p>
+      </div>
+    {% endif %}
 
     <form class="auth-form" method="post" action="/groups/new">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
       <div class="auth-form__field">
         <label for="name">Grup adı</label>
-        <input id="name" name="name" type="text" maxlength="120" required>
+        <input id="name" name="name" type="text" maxlength="120" required
+          autocomplete="off"
+          value="{{ name_value | default('') }}"
+          {% if errors.get('name') %}aria-invalid="true" aria-describedby="name-error"{% endif %}
+        >
+        {% if errors.get('name') %}
+          <p id="name-error" class="auth-form__error">{{ errors['name'] }}</p>
+        {% endif %}
       </div>
 
       <div class="auth-form__field">
         <label for="pickup_point">Teslim noktası</label>
-        <input id="pickup_point" name="pickup_point" type="text" maxlength="255" required>
+        <input id="pickup_point" name="pickup_point" type="text" maxlength="255" required
+          value="{{ pickup_point_value | default('') }}"
+          {% if errors.get('pickup_point') %}aria-invalid="true" aria-describedby="pickup_point-error"{% endif %}
+        >
+        {% if errors.get('pickup_point') %}
+          <p id="pickup_point-error" class="auth-form__error">{{ errors['pickup_point'] }}</p>
+        {% endif %}
       </div>
 
-      <fieldset class="auth-form__fieldset" aria-describedby="pickup-days-help">
+      <fieldset
+        class="auth-form__fieldset"
+        aria-describedby="pickup-days-help{% if errors.get('pickup_days') %} pickup_days-error{% endif %}"
+      >
         <legend>Haftalık teslim günleri</legend>
         <div class="auth-form__days">
           {% for value, label in weekdays %}
             <div class="auth-form__checkbox">
-              <input id="pickup_days_{{ value }}" name="pickup_days" type="checkbox" value="{{ value }}">
+              <input id="pickup_days_{{ value }}" name="pickup_days" type="checkbox" value="{{ value }}"{% if value in selected_days %} checked{% endif %}>
               <label for="pickup_days_{{ value }}">{{ label }}</label>
             </div>
           {% endfor %}
         </div>
         <p id="pickup-days-help" class="auth-form__hint">Haftada 2 ya da 3 gün seçin.</p>
+        {% if errors.get('pickup_days') %}
+          <p id="pickup_days-error" class="auth-form__error">{{ errors['pickup_days'] }}</p>
+        {% endif %}
       </fieldset>
 
       <div class="auth-form__field">
@@ -42,14 +70,18 @@
           min="1"
           max="7"
           step="1"
-          value="7"
+          value="{{ pickup_window_days_value | default('7') }}"
           required
-          aria-describedby="pickup-window-help"
+          aria-describedby="pickup-window-help{% if errors.get('pickup_window_days') %} pickup_window_days-error{% endif %}"
+          {% if errors.get('pickup_window_days') %}aria-invalid="true"{% endif %}
         >
         <p id="pickup-window-help" class="auth-form__hint">En çok 7 gün.</p>
+        {% if errors.get('pickup_window_days') %}
+          <p id="pickup_window_days-error" class="auth-form__error">{{ errors['pickup_window_days'] }}</p>
+        {% endif %}
       </div>
 
-      <button type="button">Grubu oluştur</button>
+      <button type="submit">Grubu oluştur</button>
     </form>
   </div>
 {% endblock %}

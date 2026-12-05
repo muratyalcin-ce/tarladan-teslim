@@ -65,3 +65,4 @@ async def test_logged_in_user_sees_group_form(async_client, db_session):
     assert 'aria-describedby="pickup-days-help"' in html
     assert 'id="pickup-days-help"' in html
     assert "Haftada 2 ya da 3 gün seçin." in html
+    assert '<button type="submit">' in html

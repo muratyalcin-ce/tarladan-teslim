@@ -375,6 +375,47 @@ async def test_create_group_multiple_errors_preserves_values_and_uses_summary_er
     assert context["weekdays"] == groups_router_module.WEEKDAYS
 
 
+async def test_create_group_422_renders_field_error_and_preserves_values(
+    async_client,
+    db_session,
+):
+    await create_user(db_session, email="sablon@example.com", password="DogruParola123!")
+    csrf = await _login_and_get_group_csrf(
+        async_client,
+        email="sablon@example.com",
+        password="DogruParola123!",
+    )
+
+    response = await async_client.post(
+        "/groups/new",
+        data={
+            "csrf_token": csrf,
+            "name": "A",
+            "pickup_point": "Kızılay Meydanı",
+            "pickup_days": ["2", "5"],
+            "pickup_window_days": "5",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 422
+    html = response.text
+    assert (
+        '<p id="name-error" class="auth-form__error">Grup adı en az 2 karakter olmalıdır.</p>'
+        in html
+    )
+    # Tek alan hatasında aynı ileti üstte tekrar gösterilmez.
+    assert "flash--error" not in html
+    assert 'value="Kızılay Meydanı"' in html
+    window_input = re.search(r'<input[^>]*id="pickup_window_days"[^>]*>', html, re.DOTALL)
+    assert window_input is not None
+    assert 'value="5"' in window_input.group(0)
+    for value in range(1, 8):
+        checkbox = re.search(rf'<input id="pickup_days_{value}"[^>]*>', html)
+        assert checkbox is not None
+        assert ("checked" in checkbox.group(0)) == (value in (2, 5))
+
+
 async def test_create_group_rolls_back_all_records_when_membership_step_fails(
     async_client,
     db_session,
