@@ -34,24 +34,26 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 - [x] [DB/Test] Modeller: Kullanıcı, Grup (teslim noktası, teslim günleri, alma süresi), Üyelik (rol, durum)
 - [x] [BE] Giriş/çıkış: Argon2 doğrulama, 30 günlük oturum, CSRF, hatalı giriş sınırı
 - [x] [BE] Kayıt: parola özeti, KVKK onayı, e-posta tekilliği
-- [ ] [BE] Rol ve üyelik denetimi (her istekte) + yetki testleri
-- [ ] [BE] FR-4.1.26 giriş sonrası geri dönüş adresi (/login?next=...); yalnızca / ile başlayan iç yollar kabul edilir
+- [x] [BE] Rol ve üyelik denetimi (her istekte) + yetki testleri
+- [x] [BE] FR-4.1.26 giriş sonrası geri dönüş adresi (/login?next=...); yalnızca / ile başlayan iç yollar kabul edilir
 - [x] [FE] Kayıt ve giriş ekranları
 - [x] [FE] KVKK aydınlatma sayfası + kayıt formunda bağlantısı
-- [ ] [BE] UC1 Grup Oluştur: teslim noktası, haftalık 2-3 teslim günü, alma süresi (en çok 7 gün)
+- [x] [BE] UC1 Grup Oluştur: teslim noktası, haftalık 2-3 teslim günü, alma süresi (en çok 7 gün)
 - [ ] [FE] UC1 Grup oluşturma ve grup ayarları ekranı
-- [ ] [BE] UC2 Gruba Katıl: davet bağlantısıyla katılma, tüketici doğrudan üye olur, üretici "onay bekliyor" durumunda başlar (K-006)
+- [x] [BE] UC2 Gruba Katıl: davet bağlantısıyla katılma, tüketici doğrudan üye olur, üretici "onay bekliyor" durumunda başlar (K-006) (#21)
 - [ ] [FE] UC2 Katılma ekranı (rol seçimi: üretici / tüketici)
-- [ ] [BE] UC3 Üretici başvurusunu onayla / reddet
+- [x] [BE] UC3 Üretici başvurusunu onayla / reddet (#22)
 - [ ] [FE] UC3 Yönetici için başvuru listesi ekranı
 - [ ] [DB/Test] UC1-UC3 kabul testleri
+- [ ] [BE] 4.10 hata yanıtları: FR-4.10.4 var olmayan grup 404 (require_active_member önce grup varlığını denetler; 403 sabitleyen test güncellenir), FR-4.10.3/4 Türkçe iletiler + exception handler + Türkçe 403/404 şablonları, FR-4.10.20 HTMX ağ hatasında 'Bağlantı kurulamadı', FR-4.10.22 veritabanı hatasında 503, HTMX'te 403/404/422/500 swap, application_row CSRF/404 dalında satır id'si kaybı
 
 ## Faz 2 - Haftalık sipariş döngüsü: UC4-UC5 (H11-H12)
 - [ ] [DB/Test] Ürün kataloğu (önceden tanımlı ürün ve birimler) + örnek veri
 - [ ] [DB/Test] Modeller: Hasat listesi, liste kalemi (ürün, birim, fiyat, miktar), Sipariş, sipariş kalemi, ödeme durumu
 - [ ] [BE] UC4 Hasat Listesi Aç: katalogdan seçim, birim ve fiyat zorunlu, üretici son sipariş tarihini girer (K-007)
+- [ ] [BE] Üretici yetki fonksiyonu (require_active_producer benzeri, FR-4.5.1) + FR-4.4.12/13 hasat listesi sayfası testi — UC4 ile
 - [ ] [BE] Son sipariş tarihi geçince yeni sipariş kapanı ve; liste yalnızca sipariş verenlere görünür (K-007)
-- [ ] [BE] İçerik denetimi: telefon, IBAN, bağlantı içeren metinleri engelleme + birim testleri
+- [ ] [BE] İçerik denetimi: telefon, IBAN, bağlantı içeren metinleri engelleme + birim testleri (grup adı ve teslim noktası dahil, UC1 A2)
 - [ ] [FE] UC4 Hasat listesi oluşturma ekranı (HTMX ile kalem ekleme/silme)
 - [ ] [BE] UC5 Ön Sipariş Ver: miktar kalan stoğu aşamaz, stok düşümü işlem bütünlüğüyle
 - [ ] [FE] UC5 Hasat listesini görüntüleme ve sipariş ekranı
@@ -76,6 +78,7 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 - [ ] [BE] Alma süresi kuralları: bitimden 1 gün önce hatırlatma, süre dolunca "Alınmadı", kontrol sayfa açılışında yapılır (K-009)
 - [ ] [FE] Üretici ve yönetici için "Alınmadı" siparişler görünümü
 - [ ] [DB/Test] Teslim kodu ve alma süresi testleri, liste miktarı = sipariş toplamı testi, UC6-UC8 kabul testleri
+- [ ] [TEST] FR-4.2.24: hazır işaretlemeden önce/sonra alma süresi testi (sipariş modeli gelince)
 
 ## Faz 4 - Kalite, dağıtım, pilot (H13-H15)
 - [ ] [FE] Uygulama içi kullanım kılavuzu (üretici, tüketici, yönetici)

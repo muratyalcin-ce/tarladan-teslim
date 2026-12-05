@@ -116,7 +116,7 @@ Dockerfile, docker-compose.yml   app + nginx + postgres + migrate
 pyproject.toml, uv.lock          bağımlılıklar ve kilitli sürümler
 ```
 - Veritabanı erişimi async SQLAlchemy + psycopg ile. Yeni kod bu düzene uyar.
-- Alembic zinciri 0001 baseline ile başlar; tablolar artımlarla eklenir. Güncel head için: uv run alembic heads
+- Alembic zinciri 0001 baseline ile başlar; tablolar artımlarla eklenir. Güncel head için: `uv run alembic heads`
 - htmx depoda (app/static) duruyor. CDN bağlantısı eklenmez.
 - Mevcut uç noktalar: `/`, `GET/POST /register`, `GET/POST /login`, `POST /logout`, `GET /kvkk`, `GET /groups/new`, `/hello` (htmx örneği), `/healthz`, `/readyz`, `/nginx-health`.
 - Test ve migration komutları README.md'dedir.
@@ -183,7 +183,7 @@ Arayüz metinleri Türkçe, kod ve URL yolları İngilizcedir. Her satır için 
 | GET/POST | `/groups/new` | oturumlu | `groups/new.html` | UC1 |
 | GET | `/groups/{group_id}` | üye | `groups/detail.html` | Grup ana sayfası |
 | GET/POST | `/groups/{group_id}/settings` | Grup Yöneticisi | `groups/settings.html` | Teslim günleri, süre |
-| GET | `/join/{invite_code}` | herkes | `groups/join.html` | Girişe yönlendirebilir |
+| GET | `/join/{invite_code}` | herkes | `groups/join.html` | Girişe yönlendirebilir; onay bekleyen üyelik durumu da burada gösterilir (K-042) |
 | POST | `/join/{invite_code}` | oturumlu | `groups/join.html` | UC2 rol seçimi |
 | GET | `/groups/{group_id}/applications` | Grup Yöneticisi | `groups/applications.html` | UC3 |
 | POST | `/groups/{group_id}/applications/{membership_id}/approve` | Grup Yöneticisi | `partials/application_row.html` | UC3 |
@@ -206,7 +206,6 @@ Arayüz metinleri Türkçe, kod ve URL yolları İngilizcedir. Her satır için 
 | POST | `/pickup/verify` | oturumlu | `partials/pickup_result.html` | UC8; simüle bölme |
 | GET | `/notifications` | oturumlu | `notifications/index.html` | Uygulama içi |
 | POST | `/notifications/{id}/read` | oturumlu | — | Okundu işaretle |
-| — | yol belirlenecek | oturumlu (onay bekleyen üye) | belirlenecek | Onay bekleyen üyelik sayfası |
 | — | yol belirlenecek | Grup Yöneticisi | belirlenecek | Grup Yöneticisinin "Alınmadı" siparişler sayfası |
 
 Her form POST'u CSRF korumalıdır; htmx parçaları yalnızca yetkili kullanıcıya döner. Yetkisiz erişimde 403 veya güvenli yönlendirme kullanılır. Kesin hata/başarı yönlendirmeleri ilgili artımın kabul testlerinde netleştirilir.
@@ -230,6 +229,10 @@ Her form POST'u CSRF korumalıdır; htmx parçaları yalnızca yetkili kullanıc
 - İş kuralları ya da kararlarla çelişen bir istek gelirse uygulamadan önce çelişkiyi söyle.
 
 ## Kararlar (yeni karar EN ÜSTE eklenecektir, eski kararlar silinmez, "yerine geçti" diye işaretlenmesi gerekir)
+- K-042 - 05.12.2026 - UC2 "onay bekleyen üyelik sayfası" ayrı bir yol değildir; /join/{invite_code} bu işi görür. Üretici başvurudan sonra buraya yönlendirilir; sayfa grup adını ve üyeliğin güncel durumunu gösterir.
+- K-041 - 05.12.2026 - PR'lar varsayılan olarak "Rebase and merge" ile birleştirilir (düz geçmiş, merge commit yok). Dala main merge edilmişse "Squash and merge". Murat ve Tuna kararı. (#18 bu karardan önce merge commit ile birleşti.)
+- K-040 - 05.12.2026 - Giriş sonrası yönlendirme (next): yalnızca tek "/" ile başlayan iç yol kabul edilir ("//" ile başlayan ya da şema içeren reddedilir); güvensizse "/". Oturumsuz POST isteğinde /login yönlendirmesine next eklenmez. (K-039 önerildi, #20 birleşince geçersiz kaldı; yazılmadı.)
+- K-038 - 04.12.2026 - Murat, Tuna'ya PR birleştirme izni verdi; Tuna incelediği PR'ları kendisi birleştirir.
 - K-037 - 03.12.2026 - scripts/test.sh, scripts/revision.sh ve tests/conftest.py varsayılanında yerel veritabanı adresi localhost yerine 127.0.0.1'dir (Windows'ta localhost önce ::1'e gider, Docker portu yalnızca 127.0.0.1'de açıktır).
 - K-036 - 02.12.2026 - Her iş ayrı dalda, güncel main'den açılır; dal adı <isim>/<is-adi> biçimindedir (küçük harf, Türkçe karakter yok).
 - K-035 - 02.12.2026 - Grup oluşturulurken alma süresi girilmezse 7 gün kaydedilir (üst sınır 7 gün). İsterlerin öncelikleri İsterler Raporu'nda verildiği gibidir.
