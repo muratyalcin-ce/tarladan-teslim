@@ -39,9 +39,9 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 - [x] [FE] Kayıt ve giriş ekranları
 - [x] [FE] KVKK aydınlatma sayfası + kayıt formunda bağlantısı
 - [x] [BE] UC1 Grup Oluştur: teslim noktası, haftalık 2-3 teslim günü, alma süresi (en çok 7 gün)
-- [ ] [FE] UC1 Grup oluşturma ve grup ayarları ekranı
+- [x] [FE] UC1 Grup oluşturma ve grup ayarları ekranı (#25, #26)
 - [x] [BE] UC2 Gruba Katıl: davet bağlantısıyla katılma, tüketici doğrudan üye olur, üretici "onay bekliyor" durumunda başlar (K-006) (#21)
-- [ ] [FE] UC2 Katılma ekranı (rol seçimi: üretici / tüketici)
+- [x] [FE] UC2 Katılma ekranı (rol seçimi: üretici / tüketici) (#27)
 - [x] [BE] UC3 Üretici başvurusunu onayla / reddet (#22)
 - [ ] [FE] UC3 Yönetici için başvuru listesi ekranı
 - [ ] [DB/Test] UC1-UC3 kabul testleri
