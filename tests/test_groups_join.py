@@ -369,6 +369,33 @@ async def test_join_post_rejects_invalid_or_manager_role_with_422(
     assert await _membership_count(db_session) == 0
 
 
+async def test_join_post_role_error_is_shown_once(
+    async_client,
+    db_session,
+    monkeypatch,
+):
+    """FR-4.3.15: the role error appears only under the role field, not repeated at the top."""
+    password = "GucluParola123!"
+    creator = await create_user(db_session, email="kurucu@example.com")
+    user = await create_user(db_session, email="uye@example.com", password=password)
+    group = await create_group(db_session, creator=creator)
+
+    await _login(async_client, email=user.email, password=password)
+    csrf = await _get_join_csrf(async_client, invite_code=group.invite_code)
+    captured = _capture_render_context(monkeypatch)
+
+    response = await async_client.post(
+        f"/join/{group.invite_code}",
+        data={"role": "", "csrf_token": csrf},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 422
+    ctx = captured[-1]
+    assert ctx["error"] == ctx["field_errors"]["role"] == ROLE_REQUIRED_MESSAGE
+    assert response.text.count(ROLE_REQUIRED_MESSAGE) == 1
+
+
 async def test_join_post_consumer_joins_directly_as_active_member_k006(async_client, db_session):
     password = "GucluParola123!"
     creator = await create_user(db_session, email="kurucu@example.com")
