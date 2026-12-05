@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Form, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +12,7 @@ from app.errors import (
     NOT_FOUND_MESSAGE,
     UNEXPECTED_ERROR_MESSAGE,
     is_htmx_request,
+    render_error,
 )
 from app.models.memberships import Membership
 from app.permissions import require_group_manager
@@ -34,11 +35,6 @@ async def _render_applications_page(
     error: str | None = None,
 ) -> HTMLResponse:
     group_name = await get_group_name(db, group_id=group_id)
-    if group_name is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=NOT_FOUND_MESSAGE,
-        )
     applications = await list_pending_producer_applications(db, group_id=group_id)
     context: dict[str, object] = {
         "group_id": group_id,
@@ -127,26 +123,22 @@ async def _handle_application_decision(
         )
 
     if not result.is_success or result.item is None:
-        message = result.error or UNEXPECTED_ERROR_MESSAGE
         if is_htmx:
             return render(
                 request,
                 "partials/application_row.html",
-                {"application": result.item, "row_error": message},
+                {
+                    "application": result.item,
+                    "row_error": result.error or UNEXPECTED_ERROR_MESSAGE,
+                },
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 headers=NO_STORE_HEADERS,
             )
-        return render(
+        # Show the shared error page instead of an empty (misleading) applications list.
+        return render_error(
             request,
-            "groups/applications.html",
-            {
-                "group_id": group_id,
-                "group_name": "",
-                "applications": [],
-                "messages": [{"category": "error", "text": message}],
-            },
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            headers=NO_STORE_HEADERS,
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            UNEXPECTED_ERROR_MESSAGE,
         )
 
     if is_htmx:

@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 import app.routers.groups as groups_router_module
-from app.errors import UNEXPECTED_ERROR_MESSAGE
+from app.errors import NOT_FOUND_MESSAGE, UNEXPECTED_ERROR_MESSAGE
 from app.models.groups import Group
 from app.permissions import (
     ROLE_CONSUMER,
@@ -247,7 +247,7 @@ async def test_group_detail_forbids_inactive_members(
     assert response.status_code == 403
 
 
-async def test_group_detail_forbids_outsider_other_manager_and_missing_group(
+async def test_group_detail_forbids_other_manager_and_404s_missing_group(
     async_client,
     db_session,
 ):
@@ -271,7 +271,9 @@ async def test_group_detail_forbids_outsider_other_manager_and_missing_group(
     await _login(async_client, email=other_manager.email, password=password)
 
     assert (await async_client.get(f"/groups/{group_a.id}")).status_code == 403
-    assert (await async_client.get("/groups/999999")).status_code == 403
+    missing = await async_client.get("/groups/999999")
+    assert missing.status_code == 404
+    assert NOT_FOUND_MESSAGE in missing.text
 
 
 async def test_group_settings_get_anonymous_redirects_to_login_with_next(async_client, db_session):

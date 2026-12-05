@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Form, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,7 +9,6 @@ from app.db import get_session
 from app.errors import (
     CSRF_ERROR_MESSAGE,
     NO_STORE_HEADERS,
-    NOT_FOUND_MESSAGE,
     UNEXPECTED_ERROR_MESSAGE,
 )
 from app.models.memberships import Membership
@@ -150,11 +149,6 @@ async def group_detail_page(
 ):
     """Render the group detail page for active group members."""
     group = await get_group_with_pickup_days(db, group_id=membership.group_id)
-    if group is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=NOT_FOUND_MESSAGE,
-        )
 
     is_manager = membership.role == ROLE_MANAGER
     # Pass only display fields, never the ORM object: invite_code must not reach
@@ -184,11 +178,6 @@ async def group_settings_page(
 ):
     """Render the group settings form for an active group manager."""
     group = await get_group_with_pickup_days(db, group_id=membership.group_id)
-    if group is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=NOT_FOUND_MESSAGE,
-        )
 
     return render(
         request,
@@ -219,11 +208,6 @@ async def group_settings_submit(
     fields such as name or pickup_point are ignored.
     """
     group = await get_group_with_pickup_days(db, group_id=membership.group_id)
-    if group is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=NOT_FOUND_MESSAGE,
-        )
 
     group_id = group.id
     group_name = group.name

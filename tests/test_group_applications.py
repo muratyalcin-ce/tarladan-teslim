@@ -669,10 +669,36 @@ async def test_application_decision_rolls_back_on_database_error(
     assert response.status_code == 500
     assert response.headers["cache-control"] == "no-store"
     assert UNEXPECTED_ERROR_MESSAGE in response.text
+    if not is_htmx:
+        # The error page must not pretend the list is simply empty.
+        assert "Bekleyen üretici başvurusu yok." not in response.text
 
     monkeypatch.undo()
     reloaded = await _reload_membership(db_session, application.id)
     assert reloaded.status == STATUS_PENDING
+
+
+async def test_missing_group_routes_return_404_for_logged_in_user(async_client, db_session):
+    """FR-4.10.4: manager routes of a group that does not exist give 404, not 403."""
+    password = "GucluParola123!"
+    user = await create_user(db_session, email="kullanici@example.com", password=password)
+
+    await _login(async_client, email=user.email, password=password)
+    csrf = await _get_session_csrf(async_client)
+
+    responses = [
+        await async_client.get("/groups/999999/settings", follow_redirects=False),
+        await async_client.get("/groups/999999/applications", follow_redirects=False),
+        await async_client.post(
+            "/groups/999999/applications/1/approve",
+            data={"csrf_token": csrf},
+            follow_redirects=False,
+        ),
+    ]
+
+    for response in responses:
+        assert response.status_code == 404
+        assert NOT_FOUND_MESSAGE in response.text
 
 
 @pytest.mark.parametrize("actor_kind", ["outsider", "other_group_manager"])
