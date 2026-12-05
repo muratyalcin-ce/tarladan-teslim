@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 import app.routers.groups as groups_router_module
+from app.errors import UNEXPECTED_ERROR_MESSAGE
 from app.models.groups import Group
 from app.permissions import (
     ROLE_CONSUMER,
@@ -18,7 +19,6 @@ from app.permissions import (
 )
 from app.services.groups import (
     DEFAULT_PICKUP_WINDOW_DAYS,
-    UNEXPECTED_ERROR_MESSAGE,
     build_invite_path,
 )
 from tests.factories import create_group, create_membership, create_user

@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.csrf import validate_csrf
 from app.db import get_session
+from app.errors import CSRF_ERROR_MESSAGE, NO_STORE_HEADERS, UNEXPECTED_ERROR_MESSAGE
 from app.models.groups import Group
 from app.models.users import User
 from app.permissions import STATUS_ACTIVE, require_user
@@ -13,7 +14,6 @@ from app.services.memberships import (
     INVALID_INVITE_MESSAGE,
     JOIN_ROLE_OPTIONS,
     JOINABLE_ROLES,
-    UNEXPECTED_ERROR_MESSAGE,
     get_group_by_invite_code,
     get_membership_for_user,
     join_group_by_invite,
@@ -22,9 +22,6 @@ from app.session import get_current_user
 from app.templating import render
 
 router = APIRouter()
-
-NO_STORE_HEADERS = {"Cache-Control": "no-store"}
-CSRF_ERROR_MESSAGE = "Güvenlik doğrulaması başarısız oldu. Lütfen tekrar deneyin."
 
 
 def _group_context(group: Group) -> dict[str, object]:

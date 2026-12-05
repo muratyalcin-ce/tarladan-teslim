@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.errors import NOT_FOUND_MESSAGE, UNEXPECTED_ERROR_MESSAGE
 from app.models.memberships import Membership
 from app.permissions import (
     ROLE_CONSUMER,
@@ -20,8 +21,6 @@ from app.permissions import (
 from app.services.applications import (
     ALREADY_APPROVED_MESSAGE,
     ALREADY_REJECTED_MESSAGE,
-    APPLICATION_NOT_FOUND_MESSAGE,
-    UNEXPECTED_ERROR_MESSAGE,
     format_datetime_tr,
 )
 from app.services.memberships import join_group_by_invite
@@ -392,7 +391,7 @@ async def test_manager_cannot_decide_other_group_or_non_producer_membership(
     assert cross_group_resp.status_code == 404
     assert non_producer_resp.status_code == 404
     assert missing_resp.status_code == 404
-    assert APPLICATION_NOT_FOUND_MESSAGE in missing_resp.text
+    assert NOT_FOUND_MESSAGE in missing_resp.text
     assert (await _reload_membership(db_session, group_b_app.id)).status == STATUS_PENDING
     assert (await _reload_membership(db_session, consumer_membership.id)).status == STATUS_PENDING
 

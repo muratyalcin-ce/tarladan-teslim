@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.errors import NOT_FOUND_MESSAGE, UNEXPECTED_ERROR_MESSAGE
 from app.models.groups import Group
 from app.models.memberships import Membership
 from app.models.users import User
@@ -16,10 +17,8 @@ logger = logging.getLogger(__name__)
 # K-034: display timestamps in UTC+03:00 using gg.aa.yyyy ss:dd format.
 TURKEY_TZ = timezone(timedelta(hours=3))
 
-APPLICATION_NOT_FOUND_MESSAGE = "Üretici başvurusu bulunamadı."
 ALREADY_APPROVED_MESSAGE = "Bu başvuru zaten onaylanmıştır."
 ALREADY_REJECTED_MESSAGE = "Bu başvuru zaten reddedilmiştir."
-UNEXPECTED_ERROR_MESSAGE = "Beklenmeyen bir hata oluştu. Daha sonra yeniden deneyin."
 
 
 @dataclass(slots=True)
@@ -115,7 +114,7 @@ async def decide_producer_application(
     if row is None:
         return ApplicationDecisionResult(
             not_found=True,
-            error=APPLICATION_NOT_FOUND_MESSAGE,
+            error=NOT_FOUND_MESSAGE,
         )
 
     membership, user = row

@@ -6,11 +6,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.csrf import validate_csrf
 from app.db import get_session
+from app.errors import (
+    CSRF_ERROR_MESSAGE,
+    NO_STORE_HEADERS,
+    NOT_FOUND_MESSAGE,
+    UNEXPECTED_ERROR_MESSAGE,
+    is_htmx_request,
+)
 from app.models.memberships import Membership
 from app.permissions import require_group_manager
 from app.services.applications import (
-    APPLICATION_NOT_FOUND_MESSAGE,
-    UNEXPECTED_ERROR_MESSAGE,
     decide_producer_application,
     get_group_name,
     list_pending_producer_applications,
@@ -18,14 +23,6 @@ from app.services.applications import (
 from app.templating import render
 
 router = APIRouter()
-
-NO_STORE_HEADERS = {"Cache-Control": "no-store"}
-CSRF_ERROR_MESSAGE = "Güvenlik doğrulaması başarısız oldu. Lütfen tekrar deneyin."
-GROUP_NOT_FOUND_MESSAGE = "Grup bulunamadı."
-
-
-def _is_htmx_request(request: Request) -> bool:
-    return request.headers.get("HX-Request", "").lower() == "true"
 
 
 async def _render_applications_page(
@@ -40,7 +37,7 @@ async def _render_applications_page(
     if group_name is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=GROUP_NOT_FOUND_MESSAGE,
+            detail=NOT_FOUND_MESSAGE,
         )
     applications = await list_pending_producer_applications(db, group_id=group_id)
     context: dict[str, object] = {
@@ -68,7 +65,7 @@ async def _handle_application_decision(
     csrf_token: str,
     approve: bool,
 ):
-    is_htmx = _is_htmx_request(request)
+    is_htmx = is_htmx_request(request)
 
     if not validate_csrf(request, csrf_token):
         if is_htmx:
@@ -95,7 +92,7 @@ async def _handle_application_decision(
     )
 
     if result.not_found:
-        message = result.error or APPLICATION_NOT_FOUND_MESSAGE
+        message = result.error or NOT_FOUND_MESSAGE
         if is_htmx:
             return render(
                 request,

@@ -6,6 +6,7 @@ from fastapi import Depends, FastAPI
 from fastapi.staticfiles import StaticFiles
 from httpx import ASGITransport, AsyncClient
 
+from app.errors import register_exception_handlers
 from app.main import BASE_DIR
 from app.models.memberships import Membership
 from app.permissions import (
@@ -40,6 +41,7 @@ def _extract_login_csrf(html: str) -> str:
 def _build_test_app() -> FastAPI:
     test_app = FastAPI()
     configure_session_middleware(test_app)
+    register_exception_handlers(test_app)
     test_app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
     test_app.include_router(auth_router)
 
