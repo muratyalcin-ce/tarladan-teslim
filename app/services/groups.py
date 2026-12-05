@@ -125,42 +125,17 @@ def parse_preserved_pickup_days(raw_pickup_days: Sequence[str] | None) -> list[i
     return preserved
 
 
-def _validate_group_input(
+def _validate_schedule_input(
     *,
-    name: str,
-    pickup_point: str,
     pickup_days: Sequence[str] | None,
     pickup_window_days: str,
-    allow_default_window: bool = True,
-) -> tuple[str, str, list[int], int, dict[str, str]]:
+) -> tuple[list[int], int, dict[str, str]]:
+    """Validate pickup days and pickup window; shared by group creation and settings."""
     field_errors: dict[str, str] = {}
-
-    cleaned_name = name.strip()
-    if not cleaned_name:
-        field_errors["name"] = "Grup adı zorunludur."
-    elif len(cleaned_name) < MIN_GROUP_NAME_LENGTH:
-        field_errors["name"] = f"Grup adı en az {MIN_GROUP_NAME_LENGTH} karakter olmalıdır."
-    elif len(cleaned_name) > MAX_GROUP_NAME_LENGTH:
-        field_errors["name"] = f"Grup adı en fazla {MAX_GROUP_NAME_LENGTH} karakter olabilir."
-
-    cleaned_pickup_point = pickup_point.strip()
-    if not cleaned_pickup_point:
-        field_errors["pickup_point"] = "Teslim noktası zorunludur."
-    elif len(cleaned_pickup_point) < MIN_PICKUP_POINT_LENGTH:
-        field_errors["pickup_point"] = (
-            f"Teslim noktası en az {MIN_PICKUP_POINT_LENGTH} karakter olmalıdır."
-        )
-    elif len(cleaned_pickup_point) > MAX_PICKUP_POINT_LENGTH:
-        field_errors["pickup_point"] = (
-            f"Teslim noktası en fazla {MAX_PICKUP_POINT_LENGTH} karakter olabilir."
-        )
 
     raw_window = pickup_window_days.strip()
     parsed_window_days = DEFAULT_PICKUP_WINDOW_DAYS
-    if not raw_window:
-        if not allow_default_window:
-            field_errors["pickup_window_days"] = "Alma süresi zorunludur."
-    else:
+    if raw_window:
         if not _ASCII_INT_RE.match(raw_window):
             field_errors["pickup_window_days"] = (
                 f"Alma süresi {MIN_PICKUP_WINDOW_DAYS} ile {MAX_PICKUP_WINDOW_DAYS} "
@@ -205,6 +180,44 @@ def _validate_group_input(
             )
         else:
             parsed_days.sort()
+
+    return parsed_days, parsed_window_days, field_errors
+
+
+def _validate_group_input(
+    *,
+    name: str,
+    pickup_point: str,
+    pickup_days: Sequence[str] | None,
+    pickup_window_days: str,
+) -> tuple[str, str, list[int], int, dict[str, str]]:
+    field_errors: dict[str, str] = {}
+
+    cleaned_name = name.strip()
+    if not cleaned_name:
+        field_errors["name"] = "Grup adı zorunludur."
+    elif len(cleaned_name) < MIN_GROUP_NAME_LENGTH:
+        field_errors["name"] = f"Grup adı en az {MIN_GROUP_NAME_LENGTH} karakter olmalıdır."
+    elif len(cleaned_name) > MAX_GROUP_NAME_LENGTH:
+        field_errors["name"] = f"Grup adı en fazla {MAX_GROUP_NAME_LENGTH} karakter olabilir."
+
+    cleaned_pickup_point = pickup_point.strip()
+    if not cleaned_pickup_point:
+        field_errors["pickup_point"] = "Teslim noktası zorunludur."
+    elif len(cleaned_pickup_point) < MIN_PICKUP_POINT_LENGTH:
+        field_errors["pickup_point"] = (
+            f"Teslim noktası en az {MIN_PICKUP_POINT_LENGTH} karakter olmalıdır."
+        )
+    elif len(cleaned_pickup_point) > MAX_PICKUP_POINT_LENGTH:
+        field_errors["pickup_point"] = (
+            f"Teslim noktası en fazla {MAX_PICKUP_POINT_LENGTH} karakter olabilir."
+        )
+
+    parsed_days, parsed_window_days, schedule_errors = _validate_schedule_input(
+        pickup_days=pickup_days,
+        pickup_window_days=pickup_window_days,
+    )
+    field_errors.update(schedule_errors)
 
     return cleaned_name, cleaned_pickup_point, parsed_days, parsed_window_days, field_errors
 
@@ -286,30 +299,20 @@ async def update_group_settings(
     db: AsyncSession,
     *,
     group: Group,
-    name: str,
-    pickup_point: str,
     pickup_days: Sequence[str] | None,
     pickup_window_days: str,
 ) -> GroupUpdateResult:
-    """Validate input and update a group's settings and pickup days atomically."""
-    (
-        cleaned_name,
-        cleaned_pickup_point,
-        parsed_days,
-        parsed_window_days,
-        field_errors,
-    ) = _validate_group_input(
-        name=name,
-        pickup_point=pickup_point,
+    """Validate and update only pickup days and pickup window atomically (FR-4.2.21, FR-4.2.23).
+
+    Group name and pickup point are not editable from settings.
+    """
+    parsed_days, parsed_window_days, field_errors = _validate_schedule_input(
         pickup_days=pickup_days,
         pickup_window_days=pickup_window_days,
-        allow_default_window=False,
     )
     if field_errors:
         return GroupUpdateResult(field_errors=field_errors)
 
-    group.name = cleaned_name
-    group.pickup_point = cleaned_pickup_point
     group.pickup_window_days = parsed_window_days
 
     target_days = set(parsed_days)

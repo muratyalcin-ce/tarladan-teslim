@@ -6,6 +6,7 @@
   {% set errors = field_errors | default({}) %}
   {% set selected_days = pickup_days_value | default([]) %}
   <div class="auth">
+    <p><a href="/groups/{{ group_id }}">‹ Grup</a></p>
     <h1>Grup ayarları</h1>
     <p class="lede">{{ group_name }}</p>
 
@@ -17,38 +18,6 @@
 
     <form class="auth-form" method="post" action="/groups/{{ group_id }}/settings">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-
-      <div class="auth-form__field">
-        <label for="name">Grup adı</label>
-        <input
-          id="name"
-          name="name"
-          type="text"
-          maxlength="120"
-          value="{{ name_value | default('') }}"
-          {% if errors.get('name') %}aria-invalid="true" aria-describedby="name-error"{% endif %}
-          required
-        >
-        {% if errors.get('name') %}
-          <p id="name-error" class="auth-form__error">{{ errors['name'] }}</p>
-        {% endif %}
-      </div>
-
-      <div class="auth-form__field">
-        <label for="pickup_point">Teslim noktası</label>
-        <input
-          id="pickup_point"
-          name="pickup_point"
-          type="text"
-          maxlength="255"
-          value="{{ pickup_point_value | default('') }}"
-          {% if errors.get('pickup_point') %}aria-invalid="true" aria-describedby="pickup_point-error"{% endif %}
-          required
-        >
-        {% if errors.get('pickup_point') %}
-          <p id="pickup_point-error" class="auth-form__error">{{ errors['pickup_point'] }}</p>
-        {% endif %}
-      </div>
 
       <fieldset
         class="auth-form__fieldset"
@@ -87,7 +56,6 @@
           value="{{ pickup_window_days_value | default('') }}"
           aria-describedby="pickup-window-help{% if errors.get('pickup_window_days') %} pickup_window_days-error{% endif %}"
           {% if errors.get('pickup_window_days') %}aria-invalid="true"{% endif %}
-          required
         >
         <p id="pickup-window-help" class="auth-form__hint">En çok 7 gün.</p>
         {% if errors.get('pickup_window_days') %}
