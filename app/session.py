@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, status
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.responses import Response
@@ -19,8 +19,27 @@ class CurrentUserMiddleware(BaseHTTPMiddleware):
         user_id = request.session.get("user_id")
 
         if isinstance(user_id, int) and not isinstance(user_id, bool):
-            async with SessionLocal() as db:
-                user = await db.get(User, user_id)
+            # Exceptions raised here never reach the app's exception handlers
+            # (BaseHTTPMiddleware sits outside them), so connection errors are
+            # turned into the 503 response here (FR-4.10.22).
+            try:
+                async with SessionLocal() as db:
+                    user = await db.get(User, user_id)
+            except Exception as exc:
+                # Imported here: app.errors -> app.templating -> app.session is circular.
+                from app.errors import (
+                    CONNECTION_ERROR_MESSAGE,
+                    is_db_connection_error,
+                    render_error,
+                )
+
+                if not is_db_connection_error(exc):
+                    raise
+                return render_error(
+                    request,
+                    status.HTTP_503_SERVICE_UNAVAILABLE,
+                    CONNECTION_ERROR_MESSAGE,
+                )
             if user is not None and user.is_active:
                 request.state.current_user = user
             else:

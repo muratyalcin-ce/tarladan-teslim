@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.errors import UNEXPECTED_ERROR_MESSAGE
+from app.errors import UNEXPECTED_ERROR_MESSAGE, is_db_connection_error
 from app.models.groups import Group
 from app.models.memberships import Membership
 from app.permissions import (
@@ -125,6 +125,9 @@ async def join_group_by_invite(
             await db.commit()
         except SQLAlchemyError as exc:
             await db.rollback()
+            if is_db_connection_error(exc):
+                # The handler turns this into 503 (FR-4.10.22).
+                raise
             logger.warning("Group rejoin database error: %s", type(exc).__name__)
             return JoinGroupResult(error=UNEXPECTED_ERROR_MESSAGE)
         return JoinGroupResult(membership=existing)
@@ -161,6 +164,9 @@ async def join_group_by_invite(
         return JoinGroupResult(error=UNEXPECTED_ERROR_MESSAGE)
     except SQLAlchemyError as exc:
         await db.rollback()
+        if is_db_connection_error(exc):
+            # The handler turns this into 503 (FR-4.10.22).
+            raise
         logger.warning("Group join database error: %s", type(exc).__name__)
         return JoinGroupResult(error=UNEXPECTED_ERROR_MESSAGE)
 
