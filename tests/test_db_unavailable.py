@@ -164,7 +164,7 @@ async def test_connection_error_during_read_returns_html_503(
     assert response.headers["content-type"].startswith("text/html")
     assert response.headers["cache-control"] == "no-store"
     assert "<html" in response.text
-    assert CONNECTION_ERROR_MESSAGE in response.text
+    assert f'role="alert">{CONNECTION_ERROR_MESSAGE}' in response.text
     _assert_no_internal_details(response.text)
 
 
@@ -208,7 +208,7 @@ async def test_connection_error_in_current_user_middleware_returns_503(
 
     assert response.status_code == 503
     assert response.headers["content-type"].startswith("text/html")
-    assert CONNECTION_ERROR_MESSAGE in response.text
+    assert f'role="alert">{CONNECTION_ERROR_MESSAGE}' in response.text
     _assert_no_internal_details(response.text)
 
 
@@ -239,7 +239,7 @@ async def test_connection_lost_on_commit_returns_503_and_rolls_back(
 
     assert response.status_code == 503
     assert response.headers["cache-control"] == "no-store"
-    assert CONNECTION_ERROR_MESSAGE in response.text
+    assert f'role="alert">{CONNECTION_ERROR_MESSAGE}' in response.text
     assert ("<html" in response.text) is not is_htmx
     # htmx: the 503 goes to the shared message area instead of replacing the row.
     assert (response.headers.get("hx-retarget") == "#htmx-error") is is_htmx
@@ -273,7 +273,9 @@ async def test_non_connection_commit_error_still_returns_500(
 
     assert response.status_code == 500
     assert UNEXPECTED_ERROR_MESSAGE in response.text
-    assert CONNECTION_ERROR_MESSAGE not in response.text
+    # base.html carries the message in data-connection-error on every full page;
+    # check only the visible error paragraph.
+    assert f'role="alert">{CONNECTION_ERROR_MESSAGE}' not in response.text
 
     monkeypatch.undo()
     reloaded = await _reload_membership(db_session, application.id)
