@@ -54,6 +54,40 @@ def format_datetime_tr(value: datetime) -> str:
     return aware.astimezone(TURKEY_TZ).strftime("%d.%m.%Y %H:%M")
 
 
+def _to_item(membership: Membership, user: User) -> ApplicationItem:
+    return ApplicationItem(
+        membership_id=membership.id,
+        group_id=membership.group_id,
+        applicant_name=user.display_name,
+        applicant_email=user.email,
+        status=membership.status,
+        applied_at_label=format_datetime_tr(membership.updated_at),
+    )
+
+
+async def get_producer_application(
+    db: AsyncSession,
+    *,
+    group_id: int,
+    membership_id: int,
+) -> ApplicationItem | None:
+    """Read one producer application of the group without locking, or None."""
+    result = await db.execute(
+        select(Membership, User)
+        .join(User, User.id == Membership.user_id)
+        .where(
+            Membership.id == membership_id,
+            Membership.group_id == group_id,
+            Membership.role == ROLE_PRODUCER,
+        )
+    )
+    row = result.one_or_none()
+    if row is None:
+        return None
+    membership, user = row
+    return _to_item(membership, user)
+
+
 async def get_group_name(db: AsyncSession, *, group_id: int) -> str | None:
     """Fetch a group's name by ID, or None if the group does not exist."""
     result = await db.execute(select(Group.name).where(Group.id == group_id))
@@ -79,17 +113,7 @@ async def list_pending_producer_applications(
         .order_by(Membership.updated_at.asc(), Membership.id.asc())
     )
     rows = result.all()
-    return [
-        ApplicationItem(
-            membership_id=membership.id,
-            group_id=membership.group_id,
-            applicant_name=user.display_name,
-            applicant_email=user.email,
-            status=membership.status,
-            applied_at_label=format_datetime_tr(membership.updated_at),
-        )
-        for membership, user in rows
-    ]
+    return [_to_item(membership, user) for membership, user in rows]
 
 
 async def decide_producer_application(
@@ -118,14 +142,7 @@ async def decide_producer_application(
         )
 
     membership, user = row
-    snapshot = ApplicationItem(
-        membership_id=membership.id,
-        group_id=membership.group_id,
-        applicant_name=user.display_name,
-        applicant_email=user.email,
-        status=membership.status,
-        applied_at_label=format_datetime_tr(membership.updated_at),
-    )
+    snapshot = _to_item(membership, user)
 
     if membership.status != STATUS_PENDING:
         conflict_msg = (

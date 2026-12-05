@@ -1,5 +1,7 @@
 """İsterler 4.10: HTML error responses, safe messages, no internal details."""
 
+import html
+import json
 import re
 
 from fastapi import FastAPI
@@ -8,8 +10,10 @@ from httpx import ASGITransport, AsyncClient
 
 import app.errors as errors_module
 from app.errors import (
+    CONNECTION_ERROR_MESSAGE,
     CSRF_ERROR_MESSAGE,
     FORBIDDEN_MESSAGE,
+    HTMX_ERROR_TARGET,
     NOT_FOUND_MESSAGE,
     UNEXPECTED_ERROR_MESSAGE,
     register_exception_handlers,
@@ -143,6 +147,70 @@ async def test_htmx_404_returns_fragment_only(async_client):
     assert response.status_code == 404
     assert NOT_FOUND_MESSAGE in response.text
     assert "<html" not in response.text
+    # FR-4.10.20: the fragment goes to the shared message area, not the sending element.
+    assert response.headers["hx-retarget"] == HTMX_ERROR_TARGET
+    assert response.headers["hx-reswap"] == "innerHTML"
+
+
+async def test_htmx_403_is_retargeted_to_shared_message_area(async_client, db_session):
+    """An htmx 403 from the handler is shown in the shared area as a fragment."""
+    creator = await create_user(db_session, email="kurucu@example.com")
+    outsider = await create_user(db_session, email="disaridan@example.com", password=PASSWORD)
+    group = await create_group(db_session, creator=creator, name="Gizli Bahçe Grubu")
+
+    await _login(async_client, email=outsider.email, password=PASSWORD)
+    response = await async_client.get(f"/groups/{group.id}", headers={"HX-Request": "true"})
+
+    assert response.status_code == 403
+    assert response.headers["hx-retarget"] == HTMX_ERROR_TARGET
+    assert response.headers["hx-reswap"] == "innerHTML"
+    assert FORBIDDEN_MESSAGE in response.text
+    assert "<html" not in response.text
+
+
+def _htmx_response_rules(page_html: str) -> list[dict]:
+    match = re.search(r"<meta name=\"htmx-config\" content='([^']+)'>", page_html)
+    assert match is not None, "htmx-config meta not found"
+    return json.loads(html.unescape(match.group(1)))["responseHandling"]
+
+
+async def test_htmx_config_swaps_error_codes_with_messages(async_client):
+    """Error codes that carry a Turkish message are swapped and not treated as htmx errors."""
+    response = await async_client.get("/")
+    rules = _htmx_response_rules(response.text)
+    by_code = {rule["code"]: rule for rule in rules}
+
+    for code in ("403", "404", "409", "422", "500", "503"):
+        assert by_code[code]["swap"] is True, code
+        assert by_code[code]["error"] is False, code
+    assert by_code["204"]["swap"] is False
+    assert by_code["[23].."]["swap"] is True
+    # Unlisted 4xx/5xx codes keep htmx's default and stay last (rules match in order).
+    assert rules[-1] == {"code": "[45]..", "swap": False, "error": True}
+
+
+async def test_base_page_has_shared_error_area_and_script(async_client):
+    """FR-4.10.20: base.html carries the shared message area and the htmx error script."""
+    response = await async_client.get("/")
+
+    assert 'id="htmx-error"' in response.text
+    assert 'role="alert"' in response.text
+    match = re.search(r'data-connection-error="([^"]*)"', response.text)
+    assert match is not None
+    assert html.unescape(match.group(1)) == CONNECTION_ERROR_MESSAGE
+    assert re.search(r'<script src="[^"]*js/htmx-errors\.js"', response.text)
+
+
+def test_htmx_errors_script_listens_for_connection_failures():
+    """The script shows the message on network errors and reads it from the page."""
+    script = (BASE_DIR / "static" / "js" / "htmx-errors.js").read_text(encoding="utf-8")
+
+    assert "htmx:sendError" in script
+    assert "htmx:timeout" in script
+    assert "htmx:beforeRequest" in script
+    assert "connectionError" in script
+    # The message text is not hard-coded in the script.
+    assert CONNECTION_ERROR_MESSAGE not in script
 
 
 async def test_invalid_path_parameter_returns_html_404(async_client, db_session):

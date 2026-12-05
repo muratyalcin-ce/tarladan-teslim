@@ -19,6 +19,7 @@ from app.permissions import require_group_manager
 from app.services.applications import (
     decide_producer_application,
     get_group_name,
+    get_producer_application,
     list_pending_producer_applications,
 )
 from app.templating import render
@@ -65,10 +66,21 @@ async def _handle_application_decision(
 
     if not validate_csrf(request, csrf_token):
         if is_htmx:
+            # Redraw the row with its buttons (and a fresh CSRF token) so the manager
+            # can retry; the row keeps its id even if the application is not found.
+            application = await get_producer_application(
+                db,
+                group_id=group_id,
+                membership_id=membership_id,
+            )
             return render(
                 request,
                 "partials/application_row.html",
-                {"application": None, "row_error": CSRF_ERROR_MESSAGE},
+                {
+                    "application": application,
+                    "membership_id": membership_id,
+                    "row_error": CSRF_ERROR_MESSAGE,
+                },
                 status_code=status.HTTP_403_FORBIDDEN,
                 headers=NO_STORE_HEADERS,
             )
@@ -93,7 +105,7 @@ async def _handle_application_decision(
             return render(
                 request,
                 "partials/application_row.html",
-                {"application": None, "row_error": message},
+                {"application": None, "membership_id": membership_id, "row_error": message},
                 status_code=status.HTTP_404_NOT_FOUND,
                 headers=NO_STORE_HEADERS,
             )

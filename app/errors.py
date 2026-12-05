@@ -11,11 +11,15 @@ from sqlalchemy.exc import InterfaceError as SAInterfaceError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 
-from app.templating import render
+from app.templating import render, templates
 
 logger = logging.getLogger(__name__)
 
 NO_STORE_HEADERS = {"Cache-Control": "no-store"}
+
+# Shared message area in base.html; htmx error fragments are retargeted here (FR-4.10.20).
+HTMX_ERROR_TARGET = "#htmx-error"
+_HTMX_ERROR_HEADERS = {"HX-Retarget": HTMX_ERROR_TARGET, "HX-Reswap": "innerHTML"}
 
 CSRF_ERROR_MESSAGE = "Güvenlik doğrulaması başarısız oldu. Lütfen tekrar deneyin."
 FORBIDDEN_MESSAGE = "Bu sayfayı görüntüleme yetkiniz yok."
@@ -24,6 +28,10 @@ UNEXPECTED_ERROR_MESSAGE = "Beklenmeyen bir hata oluştu. Daha sonra yeniden den
 CONNECTION_ERROR_MESSAGE = "Bağlantı kurulamadı. Yeniden deneyin."
 REQUEST_ERROR_MESSAGE = "İstek işlenemedi. Lütfen yeniden deneyin."
 VALIDATION_ERROR_MESSAGE = "Lütfen formdaki hatalı alanları kontrol edip tekrar deneyin."
+
+# base.html reads the connection message from here (data-connection-error), so the text
+# lives in one place. Set here because templating.py importing errors would be circular.
+templates.env.globals["connection_error_message"] = CONNECTION_ERROR_MESSAGE
 
 _ERROR_TITLES = {
     status.HTTP_403_FORBIDDEN: "Erişim engellendi",
@@ -47,9 +55,15 @@ def render_error(
 
     If rendering itself fails, fall back to a plain-text 500 without any details
     (FR-4.10.19).
+
+    For htmx requests the fragment is retargeted to the shared message area so it
+    never replaces the element that sent the request.
     """
+    is_htmx = is_htmx_request(request)
     response_headers = {**(headers or {}), **NO_STORE_HEADERS}
-    template = "partials/error_message.html" if is_htmx_request(request) else "errors/error.html"
+    if is_htmx:
+        response_headers.update(_HTMX_ERROR_HEADERS)
+    template = "partials/error_message.html" if is_htmx else "errors/error.html"
     try:
         return render(
             request,
@@ -63,17 +77,18 @@ def render_error(
         )
     except Exception as exc:
         logger.error("Error page rendering failed: %s", type(exc).__name__)
+        fallback_headers = {**NO_STORE_HEADERS, **(_HTMX_ERROR_HEADERS if is_htmx else {})}
         # A connection error keeps its 503 and message even in the plain-text fallback.
         if status_code == status.HTTP_503_SERVICE_UNAVAILABLE:
             return PlainTextResponse(
                 CONNECTION_ERROR_MESSAGE,
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                headers=NO_STORE_HEADERS,
+                headers=fallback_headers,
             )
         return PlainTextResponse(
             UNEXPECTED_ERROR_MESSAGE,
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            headers=NO_STORE_HEADERS,
+            headers=fallback_headers,
         )
 
 

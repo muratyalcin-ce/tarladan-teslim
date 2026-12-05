@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.errors import NOT_FOUND_MESSAGE, UNEXPECTED_ERROR_MESSAGE
+from app.errors import CSRF_ERROR_MESSAGE, NOT_FOUND_MESSAGE, UNEXPECTED_ERROR_MESSAGE
 from app.models.memberships import Membership
 from app.permissions import (
     ROLE_CONSUMER,
@@ -394,6 +394,88 @@ async def test_manager_cannot_decide_other_group_or_non_producer_membership(
     assert NOT_FOUND_MESSAGE in missing_resp.text
     assert (await _reload_membership(db_session, group_b_app.id)).status == STATUS_PENDING
     assert (await _reload_membership(db_session, consumer_membership.id)).status == STATUS_PENDING
+
+
+async def test_htmx_invalid_csrf_redraws_row_with_buttons(async_client, db_session):
+    """FR-4.10.6 + FR-4.4.10: htmx CSRF failure is 403 and the row keeps its id and buttons."""
+    password = "GucluParola123!"
+    manager = await create_user(db_session, email="yonetici@example.com", password=password)
+    applicant = await create_user(db_session, email="uretici@example.com")
+    group = await create_group(db_session, creator=manager)
+    await create_membership(
+        db_session,
+        user=manager,
+        group=group,
+        role=ROLE_MANAGER,
+        status=STATUS_ACTIVE,
+    )
+    application = await create_membership(
+        db_session,
+        user=applicant,
+        group=group,
+        role=ROLE_PRODUCER,
+        status=STATUS_PENDING,
+    )
+
+    await _login(async_client, email=manager.email, password=password)
+    response = await async_client.post(
+        f"/groups/{group.id}/applications/{application.id}/approve",
+        data={"csrf_token": "hatali-csrf"},
+        headers={"HX-Request": "true"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 403
+    assert f'id="application-{application.id}"' in response.text
+    assert CSRF_ERROR_MESSAGE in response.text
+    assert f'action="/groups/{group.id}/applications/{application.id}/approve"' in response.text
+    assert "Onayla" in response.text
+    # The router's own row response is swapped into the row, not the shared area.
+    assert "hx-retarget" not in response.headers
+    assert "<html" not in response.text
+    assert (await _reload_membership(db_session, application.id)).status == STATUS_PENDING
+
+
+async def test_htmx_not_found_row_keeps_id_without_buttons(async_client, db_session):
+    """An htmx decision on another group's or a missing application keeps the row id."""
+    password = "GucluParola123!"
+    manager_a = await create_user(db_session, email="yonetici-a@example.com", password=password)
+    manager_b = await create_user(db_session, email="yonetici-b@example.com")
+    other_applicant = await create_user(db_session, email="diger-uretici@example.com")
+    group_a = await create_group(db_session, creator=manager_a, name="Grup A")
+    group_b = await create_group(db_session, creator=manager_b, name="Grup B")
+    await create_membership(
+        db_session,
+        user=manager_a,
+        group=group_a,
+        role=ROLE_MANAGER,
+        status=STATUS_ACTIVE,
+    )
+    group_b_app = await create_membership(
+        db_session,
+        user=other_applicant,
+        group=group_b,
+        role=ROLE_PRODUCER,
+        status=STATUS_PENDING,
+    )
+
+    await _login(async_client, email=manager_a.email, password=password)
+    csrf = await _get_session_csrf(async_client)
+
+    for membership_id in (group_b_app.id, 999999):
+        response = await async_client.post(
+            f"/groups/{group_a.id}/applications/{membership_id}/approve",
+            data={"csrf_token": csrf},
+            headers={"HX-Request": "true"},
+        )
+
+        assert response.status_code == 404
+        assert f'id="application-{membership_id}"' in response.text
+        assert NOT_FOUND_MESSAGE in response.text
+        assert "Onayla" not in response.text
+        assert "diger-uretici@example.com" not in response.text
+
+    assert (await _reload_membership(db_session, group_b_app.id)).status == STATUS_PENDING
 
 
 async def test_approve_producer_application_plain_post_activates_and_redirects(
