@@ -17,9 +17,9 @@
       <dt>Alma süresi</dt>
       <dd>{{ pickup_window_days }} gün</dd>
 
-      {% if is_manager and invite_path %}
+      {% if is_manager and invite_url %}
         <dt>Davet bağlantısı</dt>
-        <dd><code>{{ invite_path }}</code></dd>
+        <dd><code class="invite-link">{{ invite_url }}</code></dd>
       {% endif %}
     </dl>
 
