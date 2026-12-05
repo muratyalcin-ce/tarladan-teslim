@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.routers.memberships as memberships_router_module
+from app.errors import UNEXPECTED_ERROR_MESSAGE
 from app.models.memberships import Membership
 from app.permissions import (
     ROLE_CONSUMER,
@@ -24,7 +25,6 @@ from app.services.memberships import (
     INVALID_INVITE_MESSAGE,
     ROLE_INVALID_MESSAGE,
     ROLE_REQUIRED_MESSAGE,
-    UNEXPECTED_ERROR_MESSAGE,
 )
 from tests.factories import create_group, create_membership, create_user
 

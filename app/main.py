@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from app.db import engine
+from app.errors import register_exception_handlers
 from app.routers import (
     applications_router,
     auth_router,
@@ -32,6 +33,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Tarladan Teslim", lifespan=lifespan)
 configure_session_middleware(app)
+register_exception_handlers(app)
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.include_router(auth_router)

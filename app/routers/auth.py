@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.csrf import validate_csrf
 from app.db import get_session
+from app.errors import CSRF_ERROR_MESSAGE, NO_STORE_HEADERS
 from app.models.users import User
 from app.security import get_safe_next_url, resolve_next_url
 from app.services.auth import INVALID_CREDENTIALS_MESSAGE, authenticate_user, register_user
@@ -14,8 +15,6 @@ from app.templating import render
 
 router = APIRouter()
 
-NO_STORE_HEADERS = {"Cache-Control": "no-store"}
-CSRF_ERROR_MESSAGE = "Güvenlik doğrulaması başarısız oldu. Lütfen tekrar deneyin."
 _TRUTHY_FORM_VALUES = {"1", "true", "on", "yes"}
 
 
@@ -184,9 +183,10 @@ async def logout(
 ) -> RedirectResponse:
     """Validate CSRF, clear the active session, and redirect to the home page."""
     if not validate_csrf(request, csrf_token):
+        # The exception handler turns this into an HTML 403 with the CSRF message.
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Geçersiz güvenlik doğrulaması.",
+            detail=CSRF_ERROR_MESSAGE,
         )
 
     request.session.clear()

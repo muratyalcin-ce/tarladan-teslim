@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.errors import UNEXPECTED_ERROR_MESSAGE
 from app.models.group_pickup_days import GroupPickupDay
 from app.models.groups import Group
 from app.models.memberships import Membership
@@ -49,8 +50,6 @@ ROLE_LABELS: dict[str, str] = {
 # Group.invite_code is String(64); 24 random bytes encode to 32 URL-safe chars (192 bits).
 INVITE_CODE_BYTES = 24
 MAX_INVITE_CODE_ATTEMPTS = 5
-
-UNEXPECTED_ERROR_MESSAGE = "Beklenmeyen bir hata oluştu. Daha sonra yeniden deneyin."
 
 _ASCII_INT_RE = re.compile(r"^[+-]?\d+$", re.ASCII)
 

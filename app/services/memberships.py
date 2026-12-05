@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.errors import UNEXPECTED_ERROR_MESSAGE
 from app.models.groups import Group
 from app.models.memberships import Membership
 from app.permissions import (
@@ -32,7 +33,6 @@ ROLE_INVALID_MESSAGE = (
 )
 ALREADY_ACTIVE_MESSAGE = "Bu gruba zaten aktif üyesiniz."
 ALREADY_PENDING_MESSAGE = "Bu grup için zaten onay bekleyen bir üretici başvurunuz var."
-UNEXPECTED_ERROR_MESSAGE = "Beklenmeyen bir hata oluştu. Daha sonra yeniden deneyin."
 
 
 @dataclass(slots=True)

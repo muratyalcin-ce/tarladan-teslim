@@ -6,6 +6,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.csrf import validate_csrf
 from app.db import get_session
+from app.errors import (
+    CSRF_ERROR_MESSAGE,
+    NO_STORE_HEADERS,
+    NOT_FOUND_MESSAGE,
+    UNEXPECTED_ERROR_MESSAGE,
+)
 from app.models.memberships import Membership
 from app.models.users import User
 from app.permissions import (
@@ -16,7 +22,6 @@ from app.permissions import (
     require_user,
 )
 from app.services.groups import (
-    UNEXPECTED_ERROR_MESSAGE,
     WEEKDAYS,
     build_invite_path,
     create_group,
@@ -31,9 +36,6 @@ from app.templating import render
 
 router = APIRouter()
 
-NO_STORE_HEADERS = {"Cache-Control": "no-store"}
-CSRF_ERROR_MESSAGE = "Güvenlik doğrulaması başarısız oldu. Lütfen tekrar deneyin."
-GROUP_NOT_FOUND_MESSAGE = "Grup bulunamadı."
 SUMMARY_VALIDATION_ERROR = "Lütfen formdaki hatalı alanları kontrol edip tekrar deneyin."
 
 
@@ -151,7 +153,7 @@ async def group_detail_page(
     if group is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=GROUP_NOT_FOUND_MESSAGE,
+            detail=NOT_FOUND_MESSAGE,
         )
 
     is_manager = membership.role == ROLE_MANAGER
@@ -185,7 +187,7 @@ async def group_settings_page(
     if group is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=GROUP_NOT_FOUND_MESSAGE,
+            detail=NOT_FOUND_MESSAGE,
         )
 
     return render(
@@ -220,7 +222,7 @@ async def group_settings_submit(
     if group is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=GROUP_NOT_FOUND_MESSAGE,
+            detail=NOT_FOUND_MESSAGE,
         )
 
     group_id = group.id

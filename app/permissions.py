@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
+from app.errors import FORBIDDEN_MESSAGE
 from app.models.memberships import Membership
 from app.models.users import User
 from app.security import build_login_redirect_url
@@ -17,9 +18,6 @@ ROLE_CONSUMER = "consumer"
 STATUS_ACTIVE = "active"
 STATUS_PENDING = "pending"
 STATUS_REJECTED = "rejected"
-
-FORBIDDEN_GROUP_MESSAGE = "Bu gruba erişim yetkiniz yok."
-FORBIDDEN_MANAGER_MESSAGE = "Bu işlem için Grup Yöneticisi yetkisi gerekir."
 
 
 async def get_active_membership(
@@ -97,7 +95,7 @@ async def require_active_member(
     if membership is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=FORBIDDEN_GROUP_MESSAGE,
+            detail=FORBIDDEN_MESSAGE,
         )
     return membership
 
@@ -109,6 +107,6 @@ async def require_group_manager(
     if membership.role != ROLE_MANAGER:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=FORBIDDEN_MANAGER_MESSAGE,
+            detail=FORBIDDEN_MESSAGE,
         )
     return membership

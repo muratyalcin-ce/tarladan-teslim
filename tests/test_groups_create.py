@@ -8,6 +8,7 @@ from sqlalchemy.orm import selectinload
 
 import app.routers.groups as groups_router_module
 import app.services.groups as groups_service_module
+from app.errors import CSRF_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE
 from app.models.group_pickup_days import GroupPickupDay
 from app.models.groups import Group
 from app.models.memberships import Membership
@@ -16,7 +17,6 @@ from app.services.groups import (
     MAX_GROUP_NAME_LENGTH,
     MAX_INVITE_CODE_ATTEMPTS,
     MAX_PICKUP_POINT_LENGTH,
-    UNEXPECTED_ERROR_MESSAGE,
     build_invite_path,
     generate_invite_code,
 )
@@ -126,7 +126,7 @@ async def test_post_groups_new_rejects_missing_or_invalid_csrf(
     )
     assert missing_csrf.status_code == 403
     assert missing_csrf.headers["cache-control"] == "no-store"
-    assert captured[-1]["error"] == groups_router_module.CSRF_ERROR_MESSAGE
+    assert captured[-1]["error"] == CSRF_ERROR_MESSAGE
     assert captured[-1]["name_value"] == "Bahçelievler Grubu"
     assert captured[-1]["pickup_point_value"] == "7. Cadde Girişi"
     assert captured[-1]["pickup_days_value"] == [2, 5]
