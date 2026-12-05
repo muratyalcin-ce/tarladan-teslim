@@ -155,15 +155,19 @@ async def group_detail_page(
         )
 
     is_manager = membership.role == ROLE_MANAGER
+    # Pass only display fields, never the ORM object: invite_code must not reach
+    # the template context of non-manager members (FR-4.2.17).
     return render(
         request,
         "groups/detail.html",
         {
-            "group": group,
-            "membership": membership,
+            "group_id": group.id,
+            "group_name": group.name,
+            "pickup_point": group.pickup_point,
+            "pickup_window_days": group.pickup_window_days,
+            "pickup_day_labels": format_pickup_day_labels(group),
             "is_manager": is_manager,
             "role_label": get_role_label(membership.role),
-            "pickup_day_labels": format_pickup_day_labels(group),
             "invite_path": build_invite_path(group.invite_code) if is_manager else None,
         },
         headers=NO_STORE_HEADERS,
@@ -191,8 +195,6 @@ async def group_settings_page(
             "group_id": group.id,
             "group_name": group.name,
             "weekdays": WEEKDAYS,
-            "name_value": group.name,
-            "pickup_point_value": group.pickup_point,
             "pickup_days_value": [day.weekday for day in group.pickup_days],
             "pickup_window_days_value": str(group.pickup_window_days),
         },
@@ -205,13 +207,15 @@ async def group_settings_submit(
     request: Request,
     db: Annotated[AsyncSession, Depends(get_session)],
     membership: Annotated[Membership, Depends(require_group_manager)],
-    name: Annotated[str, Form()] = "",
-    pickup_point: Annotated[str, Form()] = "",
     pickup_days: Annotated[list[str] | None, Form()] = None,
     pickup_window_days: Annotated[str, Form()] = "",
     csrf_token: Annotated[str, Form()] = "",
 ):
-    """Validate CSRF and input, update group settings atomically, and redirect."""
+    """Validate CSRF and input, update pickup days and window atomically, and redirect.
+
+    Only pickup days and pickup window are editable (FR-4.2.21); any extra form
+    fields such as name or pickup_point are ignored.
+    """
     group = await get_group_with_pickup_days(db, group_id=membership.group_id)
     if group is None:
         raise HTTPException(
@@ -225,8 +229,6 @@ async def group_settings_submit(
         "group_id": group_id,
         "group_name": group_name,
         "weekdays": WEEKDAYS,
-        "name_value": name.strip(),
-        "pickup_point_value": pickup_point.strip(),
         "pickup_days_value": parse_preserved_pickup_days(pickup_days),
         "pickup_window_days_value": pickup_window_days.strip(),
     }
@@ -246,8 +248,6 @@ async def group_settings_submit(
     result = await update_group_settings(
         db,
         group=group,
-        name=name,
-        pickup_point=pickup_point,
         pickup_days=pickup_days,
         pickup_window_days=pickup_window_days,
     )

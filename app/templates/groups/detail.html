@@ -1,21 +1,21 @@
 {% extends "base.html" %}
 
-{% block title %}{{ group.name }} · {{ app_name }}{% endblock %}
+{% block title %}{{ group_name }} · {{ app_name }}{% endblock %}
 
 {% block content %}
   <div class="auth">
-    <h1>{{ group.name }}</h1>
+    <h1>{{ group_name }}</h1>
     <p class="lede">Rolünüz: {{ role_label }}</p>
 
     <dl>
       <dt>Teslim noktası</dt>
-      <dd>{{ group.pickup_point }}</dd>
+      <dd>{{ pickup_point }}</dd>
 
       <dt>Haftalık teslim günleri</dt>
       <dd>{{ pickup_day_labels | join(', ') }}</dd>
 
       <dt>Alma süresi</dt>
-      <dd>{{ group.pickup_window_days }} gün</dd>
+      <dd>{{ pickup_window_days }} gün</dd>
 
       {% if is_manager and invite_path %}
         <dt>Davet bağlantısı</dt>
@@ -24,7 +24,7 @@
     </dl>
 
     {% if is_manager %}
-      <p><a href="/groups/{{ group.id }}/settings">Grup ayarları</a></p>
+      <p><a href="/groups/{{ group_id }}/settings">Grup ayarları</a></p>
     {% endif %}
   </div>
 {% endblock %}

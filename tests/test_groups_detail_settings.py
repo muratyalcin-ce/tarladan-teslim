@@ -17,8 +17,7 @@ from app.permissions import (
     STATUS_REJECTED,
 )
 from app.services.groups import (
-    MAX_GROUP_NAME_LENGTH,
-    MAX_PICKUP_POINT_LENGTH,
+    DEFAULT_PICKUP_WINDOW_DAYS,
     UNEXPECTED_ERROR_MESSAGE,
     build_invite_path,
 )
@@ -174,6 +173,43 @@ async def test_group_detail_hides_manager_links_from_non_manager_members(
     assert build_invite_path(group.invite_code) not in response.text
 
 
+@pytest.mark.parametrize("role", [ROLE_PRODUCER, ROLE_CONSUMER])
+async def test_group_detail_context_has_no_invite_code_for_non_managers(
+    async_client,
+    db_session,
+    monkeypatch,
+    role: str,
+):
+    """FR-4.2.17: invite_code must not reach the template context of non-managers."""
+    password = "GucluParola123!"
+    creator = await create_user(db_session, email="kurucu@example.com")
+    member = await create_user(db_session, email=f"{role}@example.com", password=password)
+    group = await create_group(db_session, creator=creator)
+    await create_membership(
+        db_session,
+        user=member,
+        group=group,
+        role=role,
+        status=STATUS_ACTIVE,
+    )
+    invite_code = group.invite_code
+
+    await _login(async_client, email=member.email, password=password)
+    captured = _capture_render_context(monkeypatch)
+    response = await async_client.get(f"/groups/{group.id}")
+
+    assert response.status_code == 200
+    ctx = captured[-1]
+    assert "group" not in ctx
+    assert "membership" not in ctx
+    assert ctx["invite_path"] is None
+    for key, value in ctx.items():
+        assert not isinstance(value, Group), key
+        assert invite_code not in str(value), key
+        assert invite_code not in repr(value), key
+    assert invite_code not in response.text
+
+
 @pytest.mark.parametrize(
     ("role", "membership_status"),
     [
@@ -274,9 +310,12 @@ async def test_group_settings_get_prefills_values_for_manager(async_client, db_s
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     assert f'action="/groups/{group.id}/settings"' in html
-    assert 'value="Eryaman Grubu"' in html
-    assert 'value="Eryaman 1. Etap"' in html
-    assert 'value="3"' in html
+    assert f'<a href="/groups/{group.id}">‹ Grup</a>' in html
+    assert 'name="name"' not in html
+    assert 'name="pickup_point"' not in html
+    assert 'value="Eryaman Grubu"' not in html
+    assert 'value="Eryaman 1. Etap"' not in html
+    assert re.search(r'id="pickup_window_days"[^>]*value="3"', html, re.DOTALL)
     for day in (1, 3, 6):
         assert re.search(
             rf'id="pickup_days_{day}"[^>]*checked',
@@ -335,8 +374,6 @@ async def test_group_settings_get_and_post_forbid_non_managers(
     post_resp = await async_client.post(
         f"/groups/{group.id}/settings",
         data={
-            "name": "Yeni Ad",
-            "pickup_point": "Yeni Nokta",
             "pickup_days": ["2", "5"],
             "pickup_window_days": "4",
             "csrf_token": "herhangi-bir-token",
@@ -348,9 +385,55 @@ async def test_group_settings_get_and_post_forbid_non_managers(
     assert post_resp.status_code == 403
 
     reloaded = await _load_group(db_session, group.id)
-    assert reloaded.name == "Eski Ad"
-    assert reloaded.pickup_point == "Eski Nokta"
     assert reloaded.pickup_window_days == 7
+    assert [day.weekday for day in reloaded.pickup_days] == [1, 4]
+
+
+@pytest.mark.parametrize("actor_kind", ["outsider", "other_group_manager"])
+async def test_group_settings_get_and_post_forbid_outsider_and_other_group_manager(
+    async_client,
+    db_session,
+    actor_kind: str,
+):
+    """FR-4.2.22: non-members and managers of another group get 403 on GET and POST."""
+    password = "GucluParola123!"
+    creator = await create_user(db_session, email="kurucu@example.com")
+    actor = await create_user(db_session, email=f"{actor_kind}@example.com", password=password)
+    group = await create_group(
+        db_session,
+        creator=creator,
+        name="Hedef Grup",
+        pickup_window_days=6,
+        weekdays=(1, 4),
+    )
+    if actor_kind == "other_group_manager":
+        other_group = await create_group(db_session, creator=actor, name="Başka Grup")
+        await create_membership(
+            db_session,
+            user=actor,
+            group=other_group,
+            role=ROLE_MANAGER,
+            status=STATUS_ACTIVE,
+        )
+
+    await _login(async_client, email=actor.email, password=password)
+
+    get_resp = await async_client.get(f"/groups/{group.id}/settings", follow_redirects=False)
+    post_resp = await async_client.post(
+        f"/groups/{group.id}/settings",
+        data={
+            "pickup_days": ["2", "5"],
+            "pickup_window_days": "3",
+            "csrf_token": "herhangi-bir-token",
+        },
+        follow_redirects=False,
+    )
+
+    assert get_resp.status_code == 403
+    assert post_resp.status_code == 403
+
+    reloaded = await _load_group(db_session, group.id)
+    assert reloaded.pickup_window_days == 6
     assert [day.weekday for day in reloaded.pickup_days] == [1, 4]
 
 
@@ -371,8 +454,6 @@ async def test_group_settings_post_anonymous_redirects_to_login_without_updating
     response = await async_client.post(
         f"/groups/{group.id}/settings",
         data={
-            "name": "Yeni Ad",
-            "pickup_point": "Yeni Nokta",
             "pickup_days": ["2", "5"],
             "pickup_window_days": "3",
             "csrf_token": "token",
@@ -384,7 +465,7 @@ async def test_group_settings_post_anonymous_redirects_to_login_without_updating
     assert response.headers["location"] == "/login"
 
     reloaded = await _load_group(db_session, group.id)
-    assert reloaded.name == "Eski Ad"
+    assert reloaded.pickup_window_days == 6
     assert [day.weekday for day in reloaded.pickup_days] == [1, 4]
 
 
@@ -417,8 +498,6 @@ async def test_group_settings_post_rejects_missing_or_invalid_csrf_and_preserves
     response = await async_client.post(
         f"/groups/{group.id}/settings",
         data={
-            "name": "  Güncel Ad  ",
-            "pickup_point": "  Güncel Nokta  ",
             "pickup_days": ["2", "6"],
             "pickup_window_days": "4",
             "csrf_token": "hatali-csrf",
@@ -428,26 +507,20 @@ async def test_group_settings_post_rejects_missing_or_invalid_csrf_and_preserves
 
     assert response.status_code == 403
     assert response.headers["cache-control"] == "no-store"
-    assert captured[-1]["name_value"] == "Güncel Ad"
-    assert captured[-1]["pickup_point_value"] == "Güncel Nokta"
     assert captured[-1]["pickup_days_value"] == [2, 6]
     assert captured[-1]["pickup_window_days_value"] == "4"
+    assert "name_value" not in captured[-1]
+    assert "pickup_point_value" not in captured[-1]
     assert "Güvenlik doğrulaması" in response.text
 
     reloaded = await _load_group(db_session, group.id)
-    assert reloaded.name == "İlk Ad"
+    assert reloaded.pickup_window_days == 7
     assert [day.weekday for day in reloaded.pickup_days] == [1, 4]
 
 
 @pytest.mark.parametrize(
     ("overrides", "expected_field"),
     [
-        ({"name": ""}, "name"),
-        ({"name": "A"}, "name"),
-        ({"name": "A" * (MAX_GROUP_NAME_LENGTH + 1)}, "name"),
-        ({"pickup_point": ""}, "pickup_point"),
-        ({"pickup_point": "X"}, "pickup_point"),
-        ({"pickup_point": "X" * (MAX_PICKUP_POINT_LENGTH + 1)}, "pickup_point"),
         ({"pickup_days": []}, "pickup_days"),
         ({"pickup_days": ["1"]}, "pickup_days"),
         ({"pickup_days": ["1", "2", "3", "4"]}, "pickup_days"),
@@ -455,9 +528,9 @@ async def test_group_settings_post_rejects_missing_or_invalid_csrf_and_preserves
         ({"pickup_days": ["0", "3"]}, "pickup_days"),
         ({"pickup_days": ["8", "3"]}, "pickup_days"),
         ({"pickup_days": ["pazartesi", "3"]}, "pickup_days"),
-        ({"pickup_window_days": ""}, "pickup_window_days"),
         ({"pickup_window_days": "0"}, "pickup_window_days"),
         ({"pickup_window_days": "8"}, "pickup_window_days"),
+        ({"pickup_window_days": "3,5"}, "pickup_window_days"),
         ({"pickup_window_days": "uc"}, "pickup_window_days"),
     ],
 )
@@ -491,8 +564,6 @@ async def test_group_settings_post_validation_errors_return_422_and_preserve_val
     captured = _capture_render_context(monkeypatch)
 
     payload = {
-        "name": "Güncel Grup",
-        "pickup_point": "Güncel Nokta",
         "pickup_days": ["2", "5"],
         "pickup_window_days": "4",
         "csrf_token": csrf,
@@ -509,8 +580,6 @@ async def test_group_settings_post_validation_errors_return_422_and_preserve_val
     ctx = captured[-1]
     assert expected_field in ctx["field_errors"]
     assert ctx["field_errors"][expected_field] in response.text
-    assert ctx["name_value"] == payload["name"].strip()
-    assert ctx["pickup_point_value"] == payload["pickup_point"].strip()
     assert ctx["pickup_window_days_value"] == payload["pickup_window_days"].strip()
 
     reloaded = await _load_group(db_session, group.id)
@@ -560,8 +629,6 @@ async def test_group_settings_post_updates_atomically_and_preserves_invite_code(
     response = await async_client.post(
         f"/groups/{group.id}/settings",
         data={
-            "name": "  Yenilenen Grup  ",
-            "pickup_point": "  Tunalı Teslim Noktası  ",
             "pickup_days": new_days,
             "pickup_window_days": "3",
             "csrf_token": csrf,
@@ -573,18 +640,102 @@ async def test_group_settings_post_updates_atomically_and_preserves_invite_code(
     assert response.headers["location"] == f"/groups/{group.id}"
 
     reloaded = await _load_group(db_session, group.id)
-    assert reloaded.name == "Yenilenen Grup"
-    assert reloaded.pickup_point == "Tunalı Teslim Noktası"
+    assert reloaded.name == "Eski Grup"
+    assert reloaded.pickup_point == "Eski Nokta"
     assert reloaded.pickup_window_days == 3
     assert reloaded.invite_code == original_invite_code
     assert [day.weekday for day in reloaded.pickup_days] == expected_sorted_days
 
     detail_resp = await async_client.get(f"/groups/{group.id}")
     assert detail_resp.status_code == 200
-    assert "Yenilenen Grup" in detail_resp.text
-    assert "Tunalı Teslim Noktası" in detail_resp.text
+    assert "Eski Grup" in detail_resp.text
+    assert "Eski Nokta" in detail_resp.text
     assert expected_labels in detail_resp.text
     assert "3 gün" in detail_resp.text
+
+
+async def test_group_settings_post_ignores_injected_name_and_pickup_point(
+    async_client,
+    db_session,
+):
+    """FR-4.2.21: settings change only pickup days/window, even with posted name/pickup_point."""
+    password = "GucluParola123!"
+    manager = await create_user(db_session, email="yonetici@example.com", password=password)
+    group = await create_group(
+        db_session,
+        creator=manager,
+        name="Sabit Ad",
+        pickup_point="Sabit Nokta",
+        pickup_window_days=7,
+        weekdays=(1, 4),
+    )
+    await create_membership(
+        db_session,
+        user=manager,
+        group=group,
+        role=ROLE_MANAGER,
+        status=STATUS_ACTIVE,
+    )
+
+    await _login(async_client, email=manager.email, password=password)
+    csrf = await _get_settings_csrf(async_client, group_id=group.id)
+
+    response = await async_client.post(
+        f"/groups/{group.id}/settings",
+        data={
+            "name": "Enjekte Ad",
+            "pickup_point": "Enjekte Nokta",
+            "pickup_days": ["2", "5"],
+            "pickup_window_days": "4",
+            "csrf_token": csrf,
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+
+    reloaded = await _load_group(db_session, group.id)
+    assert reloaded.name == "Sabit Ad"
+    assert reloaded.pickup_point == "Sabit Nokta"
+    assert reloaded.pickup_window_days == 4
+    assert [day.weekday for day in reloaded.pickup_days] == [2, 5]
+
+
+async def test_group_settings_post_empty_window_saves_default_7(async_client, db_session):
+    """FR-4.2.23 + FR-4.2.9: empty pickup window in settings is saved as 7 days."""
+    password = "GucluParola123!"
+    manager = await create_user(db_session, email="yonetici@example.com", password=password)
+    group = await create_group(
+        db_session,
+        creator=manager,
+        pickup_window_days=3,
+        weekdays=(1, 4),
+    )
+    await create_membership(
+        db_session,
+        user=manager,
+        group=group,
+        role=ROLE_MANAGER,
+        status=STATUS_ACTIVE,
+    )
+
+    await _login(async_client, email=manager.email, password=password)
+    csrf = await _get_settings_csrf(async_client, group_id=group.id)
+
+    response = await async_client.post(
+        f"/groups/{group.id}/settings",
+        data={
+            "pickup_days": ["1", "4"],
+            "pickup_window_days": "",
+            "csrf_token": csrf,
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+
+    reloaded = await _load_group(db_session, group.id)
+    assert reloaded.pickup_window_days == DEFAULT_PICKUP_WINDOW_DAYS == 7
 
 
 async def test_group_settings_post_rolls_back_on_database_error(
@@ -621,8 +772,6 @@ async def test_group_settings_post_rolls_back_on_database_error(
     response = await async_client.post(
         f"/groups/{group.id}/settings",
         data={
-            "name": "Bozuk Güncelleme",
-            "pickup_point": "Yeni Nokta",
             "pickup_days": ["2", "5"],
             "pickup_window_days": "2",
             "csrf_token": csrf,
@@ -633,7 +782,7 @@ async def test_group_settings_post_rolls_back_on_database_error(
     assert response.status_code == 500
     assert response.headers["cache-control"] == "no-store"
     assert UNEXPECTED_ERROR_MESSAGE in response.text
-    assert 'value="Bozuk Güncelleme"' in response.text
+    assert re.search(r'id="pickup_window_days"[^>]*value="2"', response.text, re.DOTALL)
 
     monkeypatch.undo()
     reloaded = await _load_group(db_session, group.id)
