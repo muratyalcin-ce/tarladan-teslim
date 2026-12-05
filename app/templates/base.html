@@ -6,6 +6,8 @@
     <meta name="description" content="Tarladan Teslim: üreticiden tüketiciye aracısız yerel gıda platformu.">
     <title>{% block title %}{{ app_name }}{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}">
+    {# htmx 2 varsayılanı 4xx/5xx yanıtlarını sayfaya koymaz. Yalnızca 409 (çakışma) iletisi ilgili parçada gösterilsin diye açılır; diğer kurallar htmx varsayılanıyla aynıdır. #}
+    <meta name="htmx-config" content='{"responseHandling":[{"code":"204","swap":false},{"code":"409","swap":true,"error":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":false,"error":true}]}'>
     <script src="{{ url_for('static', path='js/htmx.min.js') }}" defer></script>
     <script src="{{ url_for('static', path='js/password-toggle.js') }}" defer></script>
   </head>
