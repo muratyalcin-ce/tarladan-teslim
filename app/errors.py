@@ -2,9 +2,12 @@
 
 import logging
 
+import psycopg
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import PlainTextResponse
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import InterfaceError as SAInterfaceError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 
@@ -60,11 +63,49 @@ def render_error(
         )
     except Exception as exc:
         logger.error("Error page rendering failed: %s", type(exc).__name__)
+        # A connection error keeps its 503 and message even in the plain-text fallback.
+        if status_code == status.HTTP_503_SERVICE_UNAVAILABLE:
+            return PlainTextResponse(
+                CONNECTION_ERROR_MESSAGE,
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                headers=NO_STORE_HEADERS,
+            )
         return PlainTextResponse(
             UNEXPECTED_ERROR_MESSAGE,
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             headers=NO_STORE_HEADERS,
         )
+
+
+# SQLSTATE codes of server-side errors that mean the database cannot be reached:
+# 57P01 admin_shutdown, 57P02 crash_shutdown, 57P03 cannot_connect_now.
+# Class 08 (connection exception) is matched by prefix below.
+_CONNECTION_SQLSTATES = frozenset({"57P01", "57P02", "57P03"})
+
+
+def is_db_connection_error(exc: BaseException) -> bool:
+    """Return True when exc means the database could not be reached (FR-4.10.22).
+
+    With SQLAlchemy async + psycopg, a refused/failed connect arrives as
+    sqlalchemy.exc.OperationalError wrapping psycopg.OperationalError with
+    sqlstate None, and connection_invalidated is False there (the psycopg dialect
+    only reports a disconnect when a live connection exists). A connection lost
+    mid-query arrives with connection_invalidated=True. Other database errors
+    (e.g. QueryCanceled 57014, integrity errors) are not connection errors.
+    """
+    if isinstance(exc, DBAPIError):
+        if exc.connection_invalidated or isinstance(exc, SAInterfaceError):
+            return True
+        orig: BaseException | None = exc.orig
+    else:
+        orig = exc
+
+    if isinstance(orig, psycopg.InterfaceError):
+        return True
+    if isinstance(orig, psycopg.OperationalError):
+        sqlstate = orig.sqlstate
+        return sqlstate is None or sqlstate.startswith("08") or sqlstate in _CONNECTION_SQLSTATES
+    return False
 
 
 async def _http_exception_handler(request: Request, exc: StarletteHTTPException) -> Response:
@@ -100,6 +141,18 @@ async def _validation_exception_handler(
     )
 
 
+async def _db_error_handler(request: Request, exc: DBAPIError) -> Response:
+    if not is_db_connection_error(exc):
+        # Not a connection problem: let it reach the generic 500 handler unchanged.
+        raise exc
+    logger.error("Database connection error: %s", type(exc).__name__)
+    return render_error(
+        request,
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        CONNECTION_ERROR_MESSAGE,
+    )
+
+
 async def _unhandled_exception_handler(request: Request, exc: Exception) -> Response:
     logger.error("Unhandled application error: %s", type(exc).__name__)
     return render_error(
@@ -113,4 +166,5 @@ def register_exception_handlers(app: FastAPI) -> None:
     """Replace FastAPI's JSON/plain-text error responses with Turkish HTML responses."""
     app.add_exception_handler(StarletteHTTPException, _http_exception_handler)
     app.add_exception_handler(RequestValidationError, _validation_exception_handler)
+    app.add_exception_handler(DBAPIError, _db_error_handler)
     app.add_exception_handler(Exception, _unhandled_exception_handler)

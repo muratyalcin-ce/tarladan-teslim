@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.errors import NOT_FOUND_MESSAGE, UNEXPECTED_ERROR_MESSAGE
+from app.errors import NOT_FOUND_MESSAGE, UNEXPECTED_ERROR_MESSAGE, is_db_connection_error
 from app.models.groups import Group
 from app.models.memberships import Membership
 from app.models.users import User
@@ -147,6 +147,9 @@ async def decide_producer_application(
         await db.commit()
     except SQLAlchemyError as exc:
         await db.rollback()
+        if is_db_connection_error(exc):
+            # The handler turns this into 503 (FR-4.10.22).
+            raise
         logger.warning("Producer application decision database error: %s", type(exc).__name__)
         return ApplicationDecisionResult(
             item=snapshot,

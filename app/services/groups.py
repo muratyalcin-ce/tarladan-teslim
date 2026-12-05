@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.errors import UNEXPECTED_ERROR_MESSAGE
+from app.errors import UNEXPECTED_ERROR_MESSAGE, is_db_connection_error
 from app.models.group_pickup_days import GroupPickupDay
 from app.models.groups import Group
 from app.models.memberships import Membership
@@ -285,6 +285,9 @@ async def create_group(
             return GroupCreationResult(error=UNEXPECTED_ERROR_MESSAGE)
         except SQLAlchemyError as exc:
             await db.rollback()
+            if is_db_connection_error(exc):
+                # The handler turns this into 503 (FR-4.10.22).
+                raise
             logger.warning("Group creation database error: %s", type(exc).__name__)
             return GroupCreationResult(error=UNEXPECTED_ERROR_MESSAGE)
 
@@ -333,6 +336,9 @@ async def update_group_settings(
         return GroupUpdateResult(error=UNEXPECTED_ERROR_MESSAGE)
     except SQLAlchemyError as exc:
         await db.rollback()
+        if is_db_connection_error(exc):
+            # The handler turns this into 503 (FR-4.10.22).
+            raise
         logger.warning("Group update database error: %s", type(exc).__name__)
         return GroupUpdateResult(error=UNEXPECTED_ERROR_MESSAGE)
 
