@@ -43,7 +43,7 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 - [x] [BE] UC2 Gruba Katıl: davet bağlantısıyla katılma, tüketici doğrudan üye olur, üretici "onay bekliyor" durumunda başlar (K-006) (#21)
 - [x] [FE] UC2 Katılma ekranı (rol seçimi: üretici / tüketici) (#27)
 - [x] [BE] UC3 Üretici başvurusunu onayla / reddet (#22)
-- [ ] [FE] UC3 Yönetici için başvuru listesi ekranı
+- [x] [FE] UC3 Yönetici için başvuru listesi ekranı (#30)
 - [x] [DB/Test] UC1-UC3 kabul testleri (#28)
 - [x] [BE] 4.10 hata yanıtları: FR-4.10.4 var olmayan grup 404 (require_active_member önce grup varlığını denetler; 403 sabitleyen test güncellenir), FR-4.10.3/4 Türkçe iletiler + exception handler + Türkçe 403/404 şablonları, FR-4.10.20 HTMX ağ hatasında 'Bağlantı kurulamadı', FR-4.10.22 veritabanı hatasında 503, HTMX'te 403/404/422/500 swap, application_row CSRF/404 dalında satır id'si kaybı (#24)
 
