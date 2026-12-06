@@ -653,6 +653,44 @@ h2 {
   background: var(--danger-bg);
 }
 
+.application-list {
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.application-row {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.875rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.application-row p {
+  margin: 0;
+}
+
+.application-row__info {
+  overflow-wrap: anywhere;
+}
+
+.application-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.auth-form .application-row__reject {
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--accent);
+}
+
+.auth-form .application-row__reject:hover {
+  background: var(--bg);
+}
+
 .site-footer {
   border-top: 1px solid var(--border);
   color: var(--muted);
