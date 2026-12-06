@@ -71,6 +71,7 @@ entity "harvest_lists" as harvest_lists {
   group_id : bigint <<FK>>
   producer_membership_id : bigint <<FK>>
   order_deadline : timestamptz
+  status : varchar(20)
   created_at : timestamptz
 }
 
@@ -81,7 +82,7 @@ entity "harvest_list_items" as harvest_list_items {
   product_id : bigint <<FK>>
   unit : varchar(20)
   price : numeric(10,2)
-  quantity_available : numeric(10,3)
+  quantity_available : integer
 }
 
 entity "orders" as orders {
@@ -105,7 +106,7 @@ entity "order_items" as order_items {
   harvest_list_item_id : bigint <<FK>>
   product_name : varchar(120)
   unit : varchar(20)
-  quantity : numeric(10,3)
+  quantity : integer
   unit_price : numeric(10,2)
   line_total : numeric(10,2)
 }

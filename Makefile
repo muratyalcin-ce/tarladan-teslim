@@ -2,10 +2,13 @@ SHELL := /bin/bash
 
 COMPOSE_PROD = docker compose -f docker-compose.yml -f docker-compose.prod.yml
 
-.PHONY: migrate test revision prod-up prod-migrate
+.PHONY: migrate seed test revision prod-up prod-migrate
 
 migrate:
 	./scripts/migrate.sh
+
+seed:
+	./scripts/seed.sh
 
 test:
 	./scripts/test.sh $(ARGS)
