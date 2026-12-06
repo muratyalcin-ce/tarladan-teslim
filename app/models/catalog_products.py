@@ -1,8 +1,8 @@
 from sqlalchemy import BigInteger, Boolean, Identity, String, true
 from sqlalchemy.orm import Mapped, mapped_column
 
-
 from app.models.base import Base
+
 
 class CatalogProduct(Base):
     __tablename__ = "catalog_products"
