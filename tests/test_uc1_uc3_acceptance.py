@@ -355,9 +355,7 @@ async def test_uc2_consumer_registers_from_invite_and_joins(db_session):
         join_page = await consumer.get(f"/join/{group.invite_code}")
         assert join_page.status_code == 200
         assert "Katılım rolünüzü seçin" in join_page.text
-        role_values = set(
-            re.findall(r'<input[^>]*name="role"[^>]*value="([^"]+)"', join_page.text)
-        )
+        role_values = set(re.findall(r'<input[^>]*name="role"[^>]*value="([^"]+)"', join_page.text))
         assert role_values == {ROLE_PRODUCER, ROLE_CONSUMER}
 
         join = await _join(
