@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from urllib.parse import quote
 
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from app.main import app
@@ -19,6 +19,7 @@ from app.permissions import (
     STATUS_PENDING,
     STATUS_REJECTED,
 )
+from app.services.applications import ALREADY_REJECTED_MESSAGE
 
 
 @asynccontextmanager
@@ -250,7 +251,12 @@ async def test_uc1_manager_creates_group_and_updates_settings(db_session):
         updated_detail = await manager.get(f"/groups/{group_id}")
         assert "Pazartesi" in updated_detail.text
         assert "Çarşamba" in updated_detail.text
-        assert "Pazar" in updated_detail.text
+        days_match = re.search(
+            r"<dt>Haftalık teslim günleri</dt>\s*<dd>([^<]*)</dd>", updated_detail.text
+        )
+        assert days_match is not None
+        shown_days = {day.strip() for day in days_match.group(1).split(",")}
+        assert shown_days == {"Pazartesi", "Çarşamba", "Pazar"}
         assert "7 gün" in updated_detail.text
 
 
@@ -280,6 +286,9 @@ async def test_uc1_group_access_and_validation_rules(db_session):
         assert invalid.status_code == 422
         assert "Grup adı en az 2 karakter" in invalid.text
 
+        groups_before = (
+            await db_session.execute(select(func.count()).select_from(Group))
+        ).scalar_one()
         missing_csrf = await manager.post(
             "/groups/new",
             data={
@@ -292,6 +301,10 @@ async def test_uc1_group_access_and_validation_rules(db_session):
         )
         assert missing_csrf.status_code == 403
         assert "Güvenlik doğrulaması" in missing_csrf.text
+        groups_after = (
+            await db_session.execute(select(func.count()).select_from(Group))
+        ).scalar_one()
+        assert groups_after == groups_before
 
         async with _new_client() as consumer:
             await _register(
@@ -342,7 +355,10 @@ async def test_uc2_consumer_registers_from_invite_and_joins(db_session):
         join_page = await consumer.get(f"/join/{group.invite_code}")
         assert join_page.status_code == 200
         assert "Katılım rolünüzü seçin" in join_page.text
-        assert 'value="manager"' not in join_page.text
+        role_values = set(
+            re.findall(r'<input[^>]*name="role"[^>]*value="([^"]+)"', join_page.text)
+        )
+        assert role_values == {ROLE_PRODUCER, ROLE_CONSUMER}
 
         join = await _join(
             consumer,
@@ -364,7 +380,7 @@ async def test_uc2_consumer_registers_from_invite_and_joins(db_session):
         detail = await consumer.get(f"/groups/{group_id}")
         assert detail.status_code == 200
         assert "Tüketici" in detail.text
-        assert "Davet bağlantısı" not in detail.text
+        assert group.invite_code not in detail.text
 
 
 async def test_uc2_producer_applies_and_sees_pending_status(db_session):
@@ -396,6 +412,7 @@ async def test_uc2_producer_applies_and_sees_pending_status(db_session):
         pending_page = await producer.get(f"/join/{group.invite_code}")
         assert pending_page.status_code == 200
         assert "onayı bekleniyor" in pending_page.text
+        assert "Üretici Davet Grubu" in pending_page.text
 
         membership = await _get_membership(
             db_session,
@@ -438,6 +455,18 @@ async def test_uc2_active_and_pending_members_cannot_join_twice(db_session):
         )
         assert duplicate.status_code == 409
         assert "zaten aktif üyesiniz" in duplicate.text
+        consumer_membership_count = (
+            await db_session.execute(
+                select(func.count())
+                .select_from(Membership)
+                .join(User, User.id == Membership.user_id)
+                .where(
+                    User.email == "uc2-tekrar-tuketici@example.com",
+                    Membership.group_id == group_id,
+                )
+            )
+        ).scalar_one()
+        assert consumer_membership_count == 1
 
     async with _new_client() as producer:
         await _register(
@@ -506,6 +535,7 @@ async def test_uc2_rejected_producer_can_reapply(db_session):
             action="reject",
         )
         assert reject.status_code == 303
+        assert reject.headers["location"] == f"/groups/{group_id}/applications"
 
     async with _new_client() as producer:
         await _login(producer, email="uc2-red-uretici@example.com")
@@ -576,6 +606,7 @@ async def test_uc3_manager_approves_producer_and_producer_gains_access(db_sessio
             action="approve",
         )
         assert approve.status_code == 303
+        assert approve.headers["location"] == f"/groups/{group_id}/applications"
 
         empty_page = await manager.get(f"/groups/{group_id}/applications")
         assert "Bekleyen üretici başvurusu yok." in empty_page.text
@@ -634,6 +665,7 @@ async def test_uc3_reject_and_authorization_conflicts(db_session):
             action="reject",
         )
         assert reject.status_code == 303
+        assert reject.headers["location"] == f"/groups/{group_id}/applications"
 
         already_decided = await manager.post(
             f"/groups/{group_id}/applications/{membership_id}/approve",
@@ -641,6 +673,7 @@ async def test_uc3_reject_and_authorization_conflicts(db_session):
             follow_redirects=False,
         )
         assert already_decided.status_code == 409
+        assert ALREADY_REJECTED_MESSAGE in already_decided.text
 
     async with _new_client() as producer:
         await _login(producer, email="uc3-red-uretici@example.com")
@@ -723,7 +756,7 @@ async def test_full_uc1_uc2_uc3_lifecycle(db_session):
         consumer_detail = await consumer.get(f"/groups/{group_id}")
         assert consumer_detail.status_code == 200
         assert "Tüketici" in consumer_detail.text
-        assert "Davet bağlantısı" not in consumer_detail.text
+        assert group.invite_code not in consumer_detail.text
 
     async with _new_client() as producer:
         await _login(producer, email="tam-uretici@example.com")
