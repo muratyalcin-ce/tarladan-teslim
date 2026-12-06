@@ -29,7 +29,10 @@ def upgrade() -> None:
         sa.Column("order_deadline", sa.DateTime(timezone=True), nullable=False),
         sa.Column("status", sa.String(length=20), server_default="draft", nullable=False),
         sa.Column(
-            "created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
         ),
         sa.CheckConstraint("status IN ('draft', 'published')", name="ck_harvest_lists_status"),
         sa.ForeignKeyConstraint(["group_id"], ["groups.id"]),

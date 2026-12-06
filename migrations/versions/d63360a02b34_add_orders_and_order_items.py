@@ -30,7 +30,10 @@ def upgrade() -> None:
         sa.Column("payment_status", sa.String(length=30), server_default="unpaid", nullable=False),
         sa.Column("total_amount", sa.Numeric(precision=10, scale=2), nullable=False),
         sa.Column(
-            "created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
         ),
         sa.Column("ready_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("pickup_deadline", sa.DateTime(timezone=True), nullable=True),

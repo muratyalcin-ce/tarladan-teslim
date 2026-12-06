@@ -48,8 +48,8 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 - [x] [BE] 4.10 hata yanıtları: FR-4.10.4 var olmayan grup 404 (require_active_member önce grup varlığını denetler; 403 sabitleyen test güncellenir), FR-4.10.3/4 Türkçe iletiler + exception handler + Türkçe 403/404 şablonları, FR-4.10.20 HTMX ağ hatasında 'Bağlantı kurulamadı', FR-4.10.22 veritabanı hatasında 503, HTMX'te 403/404/422/500 swap, application_row CSRF/404 dalında satır id'si kaybı (#24)
 
 ## Faz 2 - Haftalık sipariş döngüsü: UC4-UC5 (H11-H12)
-- [ ] [DB/Test] Ürün kataloğu (önceden tanımlı ürün ve birimler) + örnek veri
-- [ ] [DB/Test] Modeller: Hasat listesi, liste kalemi (ürün, birim, fiyat, miktar), Sipariş, sipariş kalemi, ödeme durumu
+- [x] [DB/Test] Ürün kataloğu (önceden tanımlı ürün ve birimler) + örnek veri
+- [x] [DB/Test] Modeller: Hasat listesi, liste kalemi (ürün, birim, fiyat, miktar), Sipariş, sipariş kalemi, ödeme durumu
 - [ ] [BE] UC4 Hasat Listesi Aç: katalogdan seçim, birim ve fiyat zorunlu, üretici son sipariş tarihini girer (K-007)
 - [ ] [BE] Üretici yetki fonksiyonu (require_active_producer benzeri, FR-4.5.1) + FR-4.4.12/13 hasat listesi sayfası testi — UC4 ile
 - [ ] [BE] Son sipariş tarihi geçince yeni sipariş kapanı ve; liste yalnızca sipariş verenlere görünür (K-007)

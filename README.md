@@ -149,6 +149,7 @@ Kısa komutlar (kabukta `export` gerekmez):
 | Komut | Ne yapar |
 |---|---|
 | `make migrate` | Geliştirme veritabanına bekleyen migration'ları uygular |
+| `make seed` | Ürün kataloğu örnek verisini geliştirme veritabanına ekler |
 | `make revision m="..."` | Model değişikliğinden migration üretir ve dev DB'ye uygular |
 | `make test` | Test veritabanını oluşturur, migration'ları uygular, pytest çalıştırır |
 | `make prod-up` | Canlı Compose dosyalarıyla derler, başlatır ve migration'ı çalıştırır |
@@ -161,8 +162,12 @@ make revision m="add groups"
 # migrations/versions/... dosyasını incele, gerekirse düzelt
 
 make migrate
+make seed
 make test
 ```
+
+`make seed`, `scripts/seed_catalog.sql` dosyasını `ON CONFLICT DO NOTHING` ile
+uygular; aynı komut birden fazla kez çalıştırılabilir.
 
 `make test` ek pytest argümanlarını kabul eder:
 

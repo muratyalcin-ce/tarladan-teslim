@@ -33,10 +33,14 @@ plantuml -tpdf docs/diagrams/er-diagram-overview.puml \
 
 ## Model notları
 
+- Şema ile ER çelişirse, isterler raporu ve `PROJECT.md` kararları esastır; ER
+  buna göre güncellenir.
 - Tüm zaman damgaları `TIMESTAMPTZ` (UTC), para alanları `NUMERIC(10,2)`'dir.
 - `group_pickup_days` bileşik anahtarı `(group_id, weekday)`'dir.
 - `memberships` içinde `(user_id, group_id)` benzersizdir. Roller
   `manager/producer/consumer`, durumlar `active/pending/rejected` olur.
+- Hasat listesi ve sipariş miktarları tam sayıdır; kalan miktar satıldıkça 0'a
+  inebilir (K-032).
 - `orders` ile `delivery_codes` bire bir (0..1) ilişkilidir; kodlar düz metin
   saklanmaz.
 - "Alınmadı" durumu ayrı bir sütun değildir; `pickup_deadline` ve

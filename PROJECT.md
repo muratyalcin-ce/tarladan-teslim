@@ -215,6 +215,7 @@ Her form POST'u CSRF korumalıdır; htmx parçaları yalnızca yetkili kullanıc
   (uv ile çalıştırırken .env'deki DATABASE_URL'de `db:5432` yerine `127.0.0.1:5433` kullanılır; Windows'ta `localhost` önce `::1`'e gider, Docker portu ise yalnızca 127.0.0.1'de açıktır)
 - Docker ile çalıştır: `docker compose up --build` → http://127.0.0.1:8080
 - Migration: `uv run alembic upgrade head`, yeni migration: `uv run alembic revision --autogenerate -m "..."`
+- Ürün kataloğu örnek verisi: `make seed` 
 - Test: `uv run pytest` (test veritabanı ve migration uygulanmış olmalı)
 - Biçimlendir: `uv run ruff format .`, kontrol: `uv run ruff check .`
 
@@ -229,10 +230,9 @@ Her form POST'u CSRF korumalıdır; htmx parçaları yalnızca yetkili kullanıc
 - İş kuralları ya da kararlarla çelişen bir istek gelirse uygulamadan önce çelişkiyi söyle.
 
 ## Kararlar (yeni karar EN ÜSTE eklenecektir, eski kararlar silinmez, "yerine geçti" diye işaretlenmesi gerekir)
-- K-042 - 05.12.2026 - UC2 "onay bekleyen üyelik sayfası" ayrı bir yol değildir; /join/{invite_code} bu işi görür. Üretici başvurudan sonra buraya yönlendirilir; sayfa grup adını ve üyeliğin güncel durumunu gösterir.
-- K-041 - 05.12.2026 - PR'lar varsayılan olarak "Rebase and merge" ile birleştirilir (düz geçmiş, merge commit yok). Dala main merge edilmişse "Squash and merge". Murat ve Tuna kararı. (#18 bu karardan önce merge commit ile birleşti.)
+- K-042 - 05.12.2026 - UC2 "onay bekleyen üyelik sayfası" ayrı bir yol değildir, /join/{invite_code} bu işi görür. Üretici başvurudan sonra buraya yönlendirilir, sayfa grup adını ve üyeliğin güncel durumunu gösterir.
+- K-041 - 05.12.2026 - PR'lar varsayılan olarak "Rebase and merge" ile birleştirilir (düz geçmiş, merge commit yok). Dala main merge edilmişse "Squash and merge". (#18 bu karardan önce merge commit ile birleşti.)
 - K-040 - 05.12.2026 - Giriş sonrası yönlendirme (next): yalnızca tek "/" ile başlayan iç yol kabul edilir ("//" ile başlayan ya da şema içeren reddedilir); güvensizse "/". Oturumsuz POST isteğinde /login yönlendirmesine next eklenmez. (K-039 önerildi, #20 birleşince geçersiz kaldı; yazılmadı.)
-- K-038 - 04.12.2026 - Murat, Tuna'ya PR birleştirme izni verdi; Tuna incelediği PR'ları kendisi birleştirir.
 - K-037 - 03.12.2026 - scripts/test.sh, scripts/revision.sh ve tests/conftest.py varsayılanında yerel veritabanı adresi localhost yerine 127.0.0.1'dir (Windows'ta localhost önce ::1'e gider, Docker portu yalnızca 127.0.0.1'de açıktır).
 - K-036 - 02.12.2026 - Her iş ayrı dalda, güncel main'den açılır; dal adı <isim>/<is-adi> biçimindedir (küçük harf, Türkçe karakter yok).
 - K-035 - 02.12.2026 - Grup oluşturulurken alma süresi girilmezse 7 gün kaydedilir (üst sınır 7 gün). İsterlerin öncelikleri İsterler Raporu'nda verildiği gibidir.
@@ -255,9 +255,9 @@ Her form POST'u CSRF korumalıdır; htmx parçaları yalnızca yetkili kullanıc
 - K-018 - 30.11.2026 - Ön Sipariş Ver akışında paralel adım yok; stok tutarlılığı tek veritabanı işlemiyle sağlanır.
 - K-017 - 30.11.2026 - UML'de alan kavramları Türkçe, kod tanımlayıcıları İngilizce (hoca onayladı; K-011 ile uyumlu).
 - K-016 - 29.11.2026 - İster numaralandırması FR-4.x.y, NFR-5.x.y, BR-n, BL-n; numaralar yeniden kullanılmaz; kabul testleri bu numaralara bağlanır.
-- K-015 - 30.11.2026 - Kayıt kuralları: `POST /register` CSRF doğrulamalıdır; ad-soyad (2-120 karakter), `email-validator` ile doğrulanan normalize benzersiz e-posta (çakışmada HTTP 409), 12-128 karakter parola (en az bir küçük harf, büyük harf, rakam ve özel karakter; Argon2 özeti) ve KVKK aydınlatma onayı (`kvkk_accepted_at` UTC kaydı) zorunludur. Başarılı kayıtta oturum döndürülerek doğrudan 30 günlük oturum başlatılır.
+- K-015 - 30.11.2026 - Kayıt kuralları: `POST /register` CSRF doğrulamalıdır, ad-soyad (2-120 karakter), `email-validator` ile doğrulanan normalize benzersiz e-posta (çakışmada HTTP 409), 12-128 karakter parola (en az bir küçük harf, büyük harf, rakam ve özel karakter; Argon2 özeti) ve KVKK aydınlatma onayı (`kvkk_accepted_at` UTC kaydı) zorunludur. Başarılı kayıtta oturum döndürülerek doğrudan 30 günlük oturum başlatılır.
 - K-014 - 30.11.2026 - Giriş güvenliği: Argon2 parola özeti, `tarladan_session` imzalı çerezi (30 gün, HttpOnly, SameSite=Lax, prod'da Secure), POST formlarında CSRF zorunluluğu ve 5 hatalı denemede 15 dakika hesap kilidi. (K-008 ve güvenlik hedefleriyle uyumlu)
-- K-013 - 27.11.2026 - Tuna'nın CLAUDE.md ve docs/devir-tuna.md dosyaları onun branch'i üzerinden main'e girer (Murat onayladı); diğer üyeler bu dosyaları düzenlemez.
+- K-013 - 27.11.2026 - Tuna'nın CLAUDE.md ve docs/devir-tuna.md dosyaları onun branch'i üzerinden main'e girer, diğer üyeler bu dosyaları düzenlemez.
 - K-012 - 25.11.2026 - Şema yönetimi Alembic ile yapılacaktır. 
 - K-011 - 25.11.2026 - Kod tanımlayıcıları ve URL yolları İngilizce, arayüz metinleri Türkçe. (Önceki açık karar kapatıldı)
 - K-010 - 25.11.2026 - Biçimlendirme ve lint için ruff kullanılır (`ruff format`, `ruff check`). (Önceki açık karar kapatıldı)
