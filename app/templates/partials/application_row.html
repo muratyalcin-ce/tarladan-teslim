@@ -1,19 +1,20 @@
 {% set row_id = application.membership_id if application else membership_id %}
-<li{% if row_id %} id="application-{{ row_id }}"{% endif %}>
+<li class="application-row"{% if row_id %} id="application-{{ row_id }}"{% endif %}>
   {% if row_error %}
     <p class="flash flash--error" role="alert">{{ row_error }}</p>
   {% endif %}
 
   {% if application %}
-    <div>
+    <div class="application-row__info">
       <strong>{{ application.applicant_name }}</strong>
-      <span>({{ application.applicant_email }})</span>
-      <span>· {{ application.applied_at_label }}</span>
+      <span class="muted">({{ application.applicant_email }})</span>
+      <span class="muted">· {{ application.applied_at_label }}</span>
     </div>
 
     {% if application.status == 'pending' %}
-      <div>
+      <div class="application-row__actions">
         <form
+          class="auth-form"
           method="post"
           action="/groups/{{ application.group_id }}/applications/{{ application.membership_id }}/approve"
           hx-post="/groups/{{ application.group_id }}/applications/{{ application.membership_id }}/approve"
@@ -25,6 +26,7 @@
         </form>
 
         <form
+          class="auth-form"
           method="post"
           action="/groups/{{ application.group_id }}/applications/{{ application.membership_id }}/reject"
           hx-post="/groups/{{ application.group_id }}/applications/{{ application.membership_id }}/reject"
@@ -32,7 +34,7 @@
           hx-swap="outerHTML"
         >
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button type="submit">Reddet</button>
+          <button type="submit" class="application-row__reject">Reddet</button>
         </form>
       </div>
     {% elif application.status == 'active' %}
