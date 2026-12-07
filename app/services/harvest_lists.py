@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +13,10 @@ from app.models.catalog_products import CatalogProduct
 from app.models.harvest_list_items import HarvestListItem
 from app.models.harvest_lists import HarvestList
 from app.models.memberships import Membership
+from app.models.order_items import OrderItem
+from app.models.orders import Order
+from app.models.users import User
+from app.permissions import is_harvest_list_closed
 from app.services.applications import TURKEY_TZ, format_datetime_tr
 
 logger = logging.getLogger(__name__)
@@ -24,6 +28,20 @@ DEADLINE_REQUIRED_MESSAGE = "Son sipariş tarihi ve saati zorunludur."
 DEADLINE_INVALID_MESSAGE = "Geçerli bir tarih ve saat girin."
 DEADLINE_NOT_FUTURE_MESSAGE = "Son sipariş zamanı şu andan sonra olmalıdır."
 PUBLISHED_DEADLINE_CONFLICT_MESSAGE = "Yayındaki listenin son sipariş zamanı değiştirilemez."
+
+ALREADY_PUBLISHED_MESSAGE = "Liste zaten yayında; yeniden yayınlanamaz."
+PUBLISH_NO_ITEMS_MESSAGE = "Yayınlamak için listeye en az bir kalem ekleyin."
+PUBLISH_DEADLINE_PASSED_MESSAGE = (
+    "Son sipariş zamanı geçtiği için liste yayınlanamaz. Önce son sipariş zamanını güncelleyin."
+)
+PUBLISHED_ITEM_ADD_CONFLICT_MESSAGE = "Yayındaki listeye kalem eklenemez."
+PUBLISHED_ITEM_DELETE_CONFLICT_MESSAGE = "Yayındaki listeden kalem silinemez."
+REMOVE_ORDERED_ITEM_MESSAGE = "Bu kalem için sipariş verildiği için kaldırılamaz."
+NO_HARVEST_LISTS_MESSAGE = "Bu grupta açık hasat listesi yok."
+
+STATUS_LABEL_DRAFT = "Taslak"
+STATUS_LABEL_PUBLISHED = "Yayında"
+STATUS_LABEL_CLOSED = "Kapandı"
 
 PRODUCT_REQUIRED_MESSAGE = "Ürün seçin."
 PRODUCT_INVALID_MESSAGE = "Geçerli bir ürün seçin."
@@ -285,7 +303,12 @@ async def add_item(
 
     The unit is copied from the catalog product; the remaining quantity starts
     equal to the entered quantity.
+
+    A published list cannot be changed (FR-4.5.22, HTTP 409).
     """
+    if harvest_list.status != STATUS_DRAFT:
+        return HarvestItemResult(conflict=True, error=PUBLISHED_ITEM_ADD_CONFLICT_MESSAGE)
+
     list_id = harvest_list.id
     field_errors: dict[str, str] = {}
 
@@ -350,7 +373,13 @@ async def delete_item(
     harvest_list: HarvestList,
     item_id: int,
 ) -> HarvestItemResult:
-    """Delete an item of the given list; an item of another list is not found (FR-4.5.17)."""
+    """Delete an item of the given list; an item of another list is not found (FR-4.5.17).
+
+    A published list cannot be changed (FR-4.5.22, HTTP 409); this is checked first.
+    """
+    if harvest_list.status != STATUS_DRAFT:
+        return HarvestItemResult(conflict=True, error=PUBLISHED_ITEM_DELETE_CONFLICT_MESSAGE)
+
     item = await db.scalar(
         select(HarvestListItem).where(
             HarvestListItem.id == item_id,
@@ -365,3 +394,146 @@ async def delete_item(
     if commit_error is not None:
         return HarvestItemResult(error=commit_error)
     return HarvestItemResult()
+
+
+def get_status_label(status: str, order_deadline: datetime, now: datetime) -> str:
+    """Return "Taslak", "Yayında" or "Kapandı"; "Kapandı" is computed, not stored (FR-4.5.25)."""
+    if status != STATUS_PUBLISHED:
+        return STATUS_LABEL_DRAFT
+    if is_harvest_list_closed(status=status, order_deadline=order_deadline, now=now):
+        return STATUS_LABEL_CLOSED
+    return STATUS_LABEL_PUBLISHED
+
+
+async def publish_harvest_list(db: AsyncSession, *, harvest_list: HarvestList) -> HarvestListResult:
+    """Publish a draft list that has an item and a future deadline (FR-4.5.19, FR-4.5.20).
+
+    An already published list is 409 (FR-4.5.22); failed conditions are 422 and
+    the list stays a draft (UC4 A7).
+    """
+    if harvest_list.status != STATUS_DRAFT:
+        return HarvestListResult(conflict=True, error=ALREADY_PUBLISHED_MESSAGE)
+
+    list_id = harvest_list.id
+    item_count = await db.scalar(
+        select(func.count())
+        .select_from(HarvestListItem)
+        .where(HarvestListItem.harvest_list_id == list_id)
+    )
+    if not item_count:
+        return HarvestListResult(field_errors={"publish": PUBLISH_NO_ITEMS_MESSAGE})
+    if harvest_list.order_deadline <= utc_now():
+        return HarvestListResult(field_errors={"publish": PUBLISH_DEADLINE_PASSED_MESSAGE})
+
+    # Conditional update: of two concurrent publish requests only one changes the row.
+    result = await db.execute(
+        update(HarvestList)
+        .where(HarvestList.id == list_id, HarvestList.status == STATUS_DRAFT)
+        .values(status=STATUS_PUBLISHED)
+    )
+    if result.rowcount == 0:
+        await db.rollback()
+        return HarvestListResult(conflict=True, error=ALREADY_PUBLISHED_MESSAGE)
+    commit_error = await _commit(db, action="publishing")
+    if commit_error is not None:
+        return HarvestListResult(error=commit_error)
+    return HarvestListResult(harvest_list=harvest_list)
+
+
+async def remove_item_by_manager(
+    db: AsyncSession,
+    *,
+    harvest_list: HarvestList,
+    item_id: int,
+) -> HarvestItemResult:
+    """Remove an item without orders from a published, open list (FR-4.5.30, FR-4.5.31).
+
+    The permission dependency has already checked the manager role and that the
+    list is published and open. An item of another list is not found; an item
+    with an order is 409 and nothing changes.
+    """
+    item = await db.scalar(
+        select(HarvestListItem).where(
+            HarvestListItem.id == item_id,
+            HarvestListItem.harvest_list_id == harvest_list.id,
+        )
+    )
+    if item is None:
+        return HarvestItemResult(not_found=True)
+
+    ordered = await db.scalar(
+        select(OrderItem.id).where(OrderItem.harvest_list_item_id == item.id).limit(1)
+    )
+    if ordered is not None:
+        return HarvestItemResult(conflict=True, error=REMOVE_ORDERED_ITEM_MESSAGE)
+
+    await db.delete(item)
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        # An order for this item was created concurrently; the foreign key refuses the delete.
+        return HarvestItemResult(conflict=True, error=REMOVE_ORDERED_ITEM_MESSAGE)
+    except SQLAlchemyError as exc:
+        await db.rollback()
+        if is_db_connection_error(exc):
+            raise
+        logger.warning("Harvest list item removal database error: %s", type(exc).__name__)
+        return HarvestItemResult(error=UNEXPECTED_ERROR_MESSAGE)
+    return HarvestItemResult()
+
+
+def _list_header_query():
+    return (
+        select(
+            HarvestList.id,
+            HarvestList.status,
+            HarvestList.order_deadline,
+            HarvestList.producer_membership_id,
+            User.display_name,
+        )
+        .join(Membership, Membership.id == HarvestList.producer_membership_id)
+        .join(User, User.id == Membership.user_id)
+    )
+
+
+async def get_list_header(db: AsyncSession, list_id: int) -> dict:
+    """Return the list's status, deadline and producer name as plain values (FR-4.5.26)."""
+    row = (await db.execute(_list_header_query().where(HarvestList.id == list_id))).one()
+    return {
+        "status": row.status,
+        "order_deadline": row.order_deadline,
+        "producer_name": row.display_name,
+    }
+
+
+async def list_group_harvest_lists(db: AsyncSession, group_id: int) -> list[dict]:
+    """Return every list of the group as plain values, ordered by deadline (FR-4.5.27).
+
+    The caller filters them with the visibility rule.
+    """
+    result = await db.execute(
+        _list_header_query()
+        .where(HarvestList.group_id == group_id)
+        .order_by(HarvestList.order_deadline, HarvestList.id)
+    )
+    return [
+        {
+            "id": row.id,
+            "status": row.status,
+            "order_deadline": row.order_deadline,
+            "producer_membership_id": row.producer_membership_id,
+            "producer_name": row.display_name,
+        }
+        for row in result.all()
+    ]
+
+
+async def list_ordered_list_ids(db: AsyncSession, membership_id: int) -> set[int]:
+    """Return the ids of the lists the membership has any order on (FR-4.5.24)."""
+    result = await db.scalars(
+        select(Order.harvest_list_id)
+        .where(Order.consumer_membership_id == membership_id)
+        .distinct()
+    )
+    return set(result)
