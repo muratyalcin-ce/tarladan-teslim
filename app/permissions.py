@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_session
 from app.errors import FORBIDDEN_MESSAGE, NOT_FOUND_MESSAGE
 from app.models.groups import Group
+from app.models.harvest_lists import HarvestList
 from app.models.memberships import Membership
 from app.models.users import User
 from app.security import build_login_redirect_url
@@ -123,3 +124,53 @@ async def require_group_manager(
             detail=FORBIDDEN_MESSAGE,
         )
     return membership
+
+
+async def require_active_producer(
+    membership: Annotated[Membership, Depends(require_active_member)],
+) -> Membership:
+    """Require the authenticated user to be an active producer of the target group.
+
+    Pending or rejected producer memberships are not active, so they get 403
+    (FR-4.4.13); approval takes effect on the next request (FR-4.4.12).
+    """
+    if membership.role != ROLE_PRODUCER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=FORBIDDEN_MESSAGE,
+        )
+    return membership
+
+
+async def require_harvest_list_owner(
+    list_id: int,
+    db: Annotated[AsyncSession, Depends(get_session)],
+    current_user: Annotated[User, Depends(require_user)],
+) -> HarvestList:
+    """Require the authenticated user to be the producer who owns the harvest list.
+
+    A missing list raises HTTP 404 (FR-4.5.2); any other user, including the
+    group manager, consumers and other producers, gets HTTP 403 (FR-4.5.8).
+    """
+    harvest_list = await db.scalar(select(HarvestList).where(HarvestList.id == list_id))
+    if harvest_list is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=NOT_FOUND_MESSAGE,
+        )
+
+    membership = await get_active_membership(
+        db,
+        user_id=current_user.id,
+        group_id=harvest_list.group_id,
+    )
+    if (
+        membership is None
+        or membership.role != ROLE_PRODUCER
+        or membership.id != harvest_list.producer_membership_id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=FORBIDDEN_MESSAGE,
+        )
+    return harvest_list
