@@ -14,6 +14,7 @@ from app.routers import (
     applications_router,
     auth_router,
     groups_router,
+    harvest_lists_router,
     legal_router,
     memberships_router,
 )
@@ -41,6 +42,7 @@ app.include_router(groups_router)
 app.include_router(memberships_router)
 app.include_router(legal_router)
 app.include_router(applications_router)
+app.include_router(harvest_lists_router)
 
 
 @app.get("/", response_class=HTMLResponse)
