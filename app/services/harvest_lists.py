@@ -2,11 +2,15 @@ import logging
 import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
 
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import UNEXPECTED_ERROR_MESSAGE, is_db_connection_error
+from app.models.catalog_products import CatalogProduct
+from app.models.harvest_list_items import HarvestListItem
 from app.models.harvest_lists import HarvestList
 from app.models.memberships import Membership
 from app.services.applications import TURKEY_TZ, format_datetime_tr
@@ -21,8 +25,29 @@ DEADLINE_INVALID_MESSAGE = "Geçerli bir tarih ve saat girin."
 DEADLINE_NOT_FUTURE_MESSAGE = "Son sipariş zamanı şu andan sonra olmalıdır."
 PUBLISHED_DEADLINE_CONFLICT_MESSAGE = "Yayındaki listenin son sipariş zamanı değiştirilemez."
 
+PRODUCT_REQUIRED_MESSAGE = "Ürün seçin."
+PRODUCT_INVALID_MESSAGE = "Geçerli bir ürün seçin."
+PRICE_REQUIRED_MESSAGE = "Fiyat zorunludur."
+PRICE_INVALID_MESSAGE = "Geçerli bir fiyat girin."
+PRICE_RANGE_MESSAGE = (
+    "Fiyat sıfırdan büyük, en çok iki ondalık basamaklı ve en çok 99.999.999,99 olmalıdır."
+)
+QUANTITY_REQUIRED_MESSAGE = "Miktar zorunludur."
+QUANTITY_RANGE_MESSAGE = "Miktar 1 ile 100.000 arasında bir tam sayı olmalıdır."
+DUPLICATE_ITEM_MESSAGE = "Bu ürün listede zaten var."
+
+PRICE_MAX = Decimal("99999999.99")
+QUANTITY_MIN = 1
+QUANTITY_MAX = 100_000
+
+UNIQUE_LIST_PRODUCT_CONSTRAINT = "uq_harvest_list_items_list_product"
+
 # Value format of <input type="datetime-local">: YYYY-MM-DDTHH:MM with optional :SS.
 _DATETIME_LOCAL_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$", re.ASCII)
+# <input type="number"> sends a dot as the decimal separator; a comma is rejected.
+_PRICE_RE = re.compile(r"^-?(\d+)(?:\.(\d+))?$", re.ASCII)
+_INTEGER_RE = re.compile(r"^-?\d+$", re.ASCII)
+_MAX_NUMBER_LENGTH = 20
 
 
 @dataclass(slots=True)
@@ -143,3 +168,200 @@ async def update_order_deadline(
     if commit_error is not None:
         return HarvestListResult(error=commit_error)
     return HarvestListResult(harvest_list=harvest_list)
+
+
+@dataclass(slots=True)
+class HarvestItemResult:
+    item: HarvestListItem | None = None
+    field_errors: dict[str, str] = field(default_factory=dict)
+    error: str | None = None
+    conflict: bool = False
+    not_found: bool = False
+
+    @property
+    def is_success(self) -> bool:
+        return (
+            not self.field_errors
+            and self.error is None
+            and not self.conflict
+            and not self.not_found
+        )
+
+
+def format_price_tr(value: Decimal) -> str:
+    """Format a price as 1.250,00 TL (K-034)."""
+    grouped = f"{value:,.2f}"
+    return grouped.replace(",", "_").replace(".", ",").replace("_", ".") + " TL"
+
+
+def parse_product_id(raw: str) -> tuple[int | None, str | None]:
+    """Parse the selected catalog product id; activity is checked against the database."""
+    cleaned = raw.strip()
+    if not cleaned:
+        return None, PRODUCT_REQUIRED_MESSAGE
+    if len(cleaned) > _MAX_NUMBER_LENGTH or not cleaned.isascii() or not cleaned.isdigit():
+        return None, PRODUCT_INVALID_MESSAGE
+    return int(cleaned), None
+
+
+def parse_price(raw: str) -> tuple[Decimal | None, str | None]:
+    """Parse a price: > 0, at most 2 written decimals, at most 99.999.999,99 (FR-4.5.13)."""
+    cleaned = raw.strip()
+    if not cleaned:
+        return None, PRICE_REQUIRED_MESSAGE
+    match = _PRICE_RE.match(cleaned) if len(cleaned) <= _MAX_NUMBER_LENGTH else None
+    if match is None:
+        return None, PRICE_INVALID_MESSAGE
+    decimals = match.group(2)
+    # The written digits count: 12.340 has three decimals and is rejected.
+    if decimals is not None and len(decimals) > 2:
+        return None, PRICE_RANGE_MESSAGE
+    try:
+        value = Decimal(cleaned)
+    except InvalidOperation:
+        return None, PRICE_INVALID_MESSAGE
+    if value <= 0 or value > PRICE_MAX:
+        return None, PRICE_RANGE_MESSAGE
+    return value.quantize(Decimal("0.01")), None
+
+
+def parse_quantity(raw: str) -> tuple[int | None, str | None]:
+    """Parse a quantity: whole number between 1 and 100.000 (FR-4.5.14)."""
+    cleaned = raw.strip()
+    if not cleaned:
+        return None, QUANTITY_REQUIRED_MESSAGE
+    if len(cleaned) > _MAX_NUMBER_LENGTH or not _INTEGER_RE.match(cleaned):
+        return None, QUANTITY_RANGE_MESSAGE
+    value = int(cleaned)
+    if not QUANTITY_MIN <= value <= QUANTITY_MAX:
+        return None, QUANTITY_RANGE_MESSAGE
+    return value, None
+
+
+def _is_unique_list_product_violation(exc: IntegrityError) -> bool:
+    diag = getattr(exc.orig, "diag", None)
+    return getattr(diag, "constraint_name", None) == UNIQUE_LIST_PRODUCT_CONSTRAINT
+
+
+async def list_active_products(db: AsyncSession) -> list[CatalogProduct]:
+    """Return the active catalog products, ordered by name (FR-4.5.11)."""
+    result = await db.scalars(
+        select(CatalogProduct)
+        .where(CatalogProduct.is_active.is_(True))
+        .order_by(CatalogProduct.name, CatalogProduct.id)
+    )
+    return list(result)
+
+
+async def list_items(db: AsyncSession, harvest_list_id: int) -> list[dict]:
+    """Return a list's items for display; the name is read from the catalog (FR-4.5.12)."""
+    result = await db.execute(
+        select(HarvestListItem, CatalogProduct.name)
+        .join(CatalogProduct, CatalogProduct.id == HarvestListItem.product_id)
+        .where(HarvestListItem.harvest_list_id == harvest_list_id)
+        .order_by(HarvestListItem.id)
+    )
+    return [
+        {
+            "id": item.id,
+            "name": name,
+            "unit": item.unit,
+            "price_label": format_price_tr(item.price),
+            "quantity_available": item.quantity_available,
+        }
+        for item, name in result.all()
+    ]
+
+
+async def add_item(
+    db: AsyncSession,
+    *,
+    harvest_list: HarvestList,
+    raw_product_id: str,
+    raw_price: str,
+    raw_quantity: str,
+) -> HarvestItemResult:
+    """Add a catalog product to a harvest list (FR-4.5.11 – FR-4.5.16).
+
+    The unit is copied from the catalog product; the remaining quantity starts
+    equal to the entered quantity.
+    """
+    list_id = harvest_list.id
+    field_errors: dict[str, str] = {}
+
+    product_id, product_error = parse_product_id(raw_product_id)
+    product: CatalogProduct | None = None
+    if product_error is None:
+        product = await db.scalar(select(CatalogProduct).where(CatalogProduct.id == product_id))
+        if product is None or not product.is_active:
+            product_error = PRODUCT_INVALID_MESSAGE
+    if product_error is not None:
+        field_errors["product_id"] = product_error
+
+    price, price_error = parse_price(raw_price)
+    if price_error is not None:
+        field_errors["price"] = price_error
+
+    quantity, quantity_error = parse_quantity(raw_quantity)
+    if quantity_error is not None:
+        field_errors["quantity"] = quantity_error
+
+    if field_errors or product is None or price is None or quantity is None:
+        return HarvestItemResult(field_errors=field_errors)
+
+    existing = await db.scalar(
+        select(HarvestListItem.id).where(
+            HarvestListItem.harvest_list_id == list_id,
+            HarvestListItem.product_id == product.id,
+        )
+    )
+    if existing is not None:
+        return HarvestItemResult(conflict=True, error=DUPLICATE_ITEM_MESSAGE)
+
+    item = HarvestListItem(
+        harvest_list_id=list_id,
+        product_id=product.id,
+        unit=product.unit,
+        price=price,
+        quantity_available=quantity,
+    )
+    db.add(item)
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        # A concurrent request added the same product first (FR-4.5.16).
+        if _is_unique_list_product_violation(exc):
+            return HarvestItemResult(conflict=True, error=DUPLICATE_ITEM_MESSAGE)
+        logger.warning("Harvest list item creation integrity error")
+        return HarvestItemResult(error=UNEXPECTED_ERROR_MESSAGE)
+    except SQLAlchemyError as exc:
+        await db.rollback()
+        if is_db_connection_error(exc):
+            raise
+        logger.warning("Harvest list item creation database error: %s", type(exc).__name__)
+        return HarvestItemResult(error=UNEXPECTED_ERROR_MESSAGE)
+    return HarvestItemResult(item=item)
+
+
+async def delete_item(
+    db: AsyncSession,
+    *,
+    harvest_list: HarvestList,
+    item_id: int,
+) -> HarvestItemResult:
+    """Delete an item of the given list; an item of another list is not found (FR-4.5.17)."""
+    item = await db.scalar(
+        select(HarvestListItem).where(
+            HarvestListItem.id == item_id,
+            HarvestListItem.harvest_list_id == harvest_list.id,
+        )
+    )
+    if item is None:
+        return HarvestItemResult(not_found=True)
+
+    await db.delete(item)
+    commit_error = await _commit(db, action="item deletion")
+    if commit_error is not None:
+        return HarvestItemResult(error=commit_error)
+    return HarvestItemResult()
