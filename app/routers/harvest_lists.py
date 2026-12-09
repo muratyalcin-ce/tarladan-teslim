@@ -107,6 +107,7 @@ async def _render_detail_page(
     list_id: int,
     can_edit: bool,
     can_remove: bool,
+    can_order: bool = False,
     order_deadline_value: str | None = None,
     status_code: int = status.HTTP_200_OK,
     error: str | None = None,
@@ -114,6 +115,9 @@ async def _render_detail_page(
     items_context: dict | None = None,
 ) -> HTMLResponse:
     """Render the list page (FR-4.5.26).
+
+    can_order: "Sipariş ver" link for an active consumer on a published, open
+    list (FR-4.6.4).
 
     The header is read with a fresh query, so an object expired by a rollback
     is never touched.
@@ -130,6 +134,7 @@ async def _render_detail_page(
         {
             **context,
             "list_id": list_id,
+            "can_order": can_order,
             "producer_name": header["producer_name"],
             "status_label": get_status_label(
                 header["status"], header["order_deadline"], harvest_service.utc_now()
@@ -300,6 +305,7 @@ async def harvest_list_detail_page(
         list_id=access.list_id,
         can_edit=access.is_owner and access.is_draft,
         can_remove=(access.role == ROLE_MANAGER and not access.is_draft and not access.is_closed),
+        can_order=(access.role == ROLE_CONSUMER and not access.is_draft and not access.is_closed),
     )
 
 

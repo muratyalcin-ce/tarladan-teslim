@@ -315,6 +315,55 @@ async def require_harvest_list_viewer(
     )
 
 
+async def require_order_consumer(
+    list_id: int,
+    db: Annotated[AsyncSession, Depends(get_session)],
+    current_user: Annotated[User, Depends(require_user)],
+) -> HarvestListAccess:
+    """Require an active consumer of the list's group on a published list (FR-4.6.1, FR-4.6.2).
+
+    A missing list raises HTTP 404. A user without an active consumer membership,
+    or a draft list, gets HTTP 403. The visibility rule is not used here: a
+    consumer without an order on a closed list must get 409 (FR-4.6.3), so the
+    caller decides on is_closed and shows only the message.
+    """
+    harvest_list = await db.scalar(select(HarvestList).where(HarvestList.id == list_id))
+    if harvest_list is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=NOT_FOUND_MESSAGE,
+        )
+
+    membership = await get_active_membership(
+        db,
+        user_id=current_user.id,
+        group_id=harvest_list.group_id,
+    )
+    if (
+        membership is None
+        or membership.role != ROLE_CONSUMER
+        or harvest_list.status != LIST_STATUS_PUBLISHED
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=FORBIDDEN_MESSAGE,
+        )
+
+    return HarvestListAccess(
+        list_id=harvest_list.id,
+        group_id=harvest_list.group_id,
+        membership_id=membership.id,
+        role=membership.role,
+        is_owner=False,
+        is_draft=False,
+        is_closed=is_harvest_list_closed(
+            status=harvest_list.status,
+            order_deadline=harvest_list.order_deadline,
+            now=_request_now(),
+        ),
+    )
+
+
 async def require_harvest_list_manager(
     list_id: int,
     db: Annotated[AsyncSession, Depends(get_session)],
