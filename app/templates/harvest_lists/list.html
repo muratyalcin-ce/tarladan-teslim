@@ -3,35 +3,39 @@
 {% block title %}Hasat Listeleri · {{ app_name }}{% endblock %}
 
 {% block content %}
-  <div class="auth">
+  <div class="page">
+    <p class="back-link"><a href="/groups/{{ group_id }}">Gruba dön</a></p>
     <h1>Hasat listeleri</h1>
 
-    {# Yalnız kullanıcının görmeye yetkili olduğu listeler gelir (FR-4.5.27). #}
+    {# Yalnız kullanıcının görmeye yetkili olduğu listeler gelir (FR-4.5.27).
+       Dar ekranda tablo sığmazsa yalnız bu kutu kayar, sayfa kaymaz; tabindex klavyeyle kaydırmak için. #}
     {% if harvest_lists %}
-      <table id="harvest-lists">
-        <thead>
-          <tr>
-            <th scope="col">Üretici</th>
-            <th scope="col">Durum</th>
-            <th scope="col">Son sipariş zamanı</th>
-            <th scope="col">Liste</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for row in harvest_lists %}
-            <tr id="harvest-list-{{ row.id }}">
-              <td>{{ row.producer_name }}</td>
-              <td>{{ row.status_label }}</td>
-              <td>{{ row.order_deadline_label }}</td>
-              <td><a href="/harvest-lists/{{ row.id }}">Listeyi aç</a></td>
+      <div class="table-wrap" role="region" aria-label="Hasat listeleri" tabindex="0">
+        <table id="harvest-lists" class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Üretici</th>
+              <th scope="col">Durum</th>
+              <th scope="col">Son sipariş zamanı</th>
+              <th scope="col">Liste</th>
             </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {% for row in harvest_lists %}
+              <tr id="harvest-list-{{ row.id }}">
+                <td>{{ row.producer_name }}</td>
+                <td>{{ row.status_label }}</td>
+                <td>{{ row.order_deadline_label }}</td>
+                <td><a href="/harvest-lists/{{ row.id }}">Listeyi aç</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     {% else %}
-      <p>{{ empty_message }}</p>
+      <div class="empty-state">
+        <p>{{ empty_message }}</p>
+      </div>
     {% endif %}
-
-    <p><a href="/groups/{{ group_id }}">Gruba dön</a></p>
   </div>
 {% endblock %}
