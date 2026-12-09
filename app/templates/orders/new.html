@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}Sipariş Ver · {{ app_name }}{% endblock %}
+
+{% block content %}
+  {% set errors = field_errors | default({}) %}
+  {% set vals = values | default({}) %}
+  <div class="auth">
+    <h1>Sipariş ver</h1>
+
+    {% if error %}
+      <div class="flash-stack">
+        <p id="order-error" class="flash flash--error" role="alert">{{ error }}</p>
+      </div>
+    {% endif %}
+
+    {# Kapanmış listede yalnız ileti gösterilir; form ve kalemler yok (FR-4.6.3). #}
+    {% if not closed %}
+    <form class="auth-form" method="post" action="/harvest-lists/{{ list_id }}/order">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      {% for item in items %}
+        <fieldset id="order-item-{{ item.id }}" class="auth-form__fieldset">
+          <legend class="order-item__name">{{ item.name }}</legend>
+          <p>
+            Birim fiyat: <span class="order-item__price">{{ item.price_label }}</span>
+            · Birim: <span class="order-item__unit">{{ item.unit }}</span>
+            · Kalan: <span class="order-item__remaining">{{ item.quantity_available }}</span>
+          </p>
+          <div class="auth-form__field">
+            <label for="{{ item.field }}">Miktar ({{ item.unit }})</label>
+            <input
+              id="{{ item.field }}"
+              name="{{ item.field }}"
+              type="number"
+              min="0"
+              step="1"
+              inputmode="numeric"
+              value="{{ vals.get(item.field, '') }}"
+              {% if errors.get(item.field) %}aria-invalid="true" aria-describedby="{{ item.field }}-error"{% endif %}
+            >
+            {% if errors.get(item.field) %}
+              <p id="{{ item.field }}-error" class="auth-form__error">{{ errors[item.field] }}</p>
+            {% endif %}
+          </div>
+        </fieldset>
+      {% endfor %}
+
+      <p id="withdrawal-info">Ürünler çabuk bozulabilen gıda olduğu için cayma hakkı yoktur.</p>
+
+      <div class="auth-form__field">
+        <div class="auth-form__checkbox">
+          <input
+            id="withdrawal_ack"
+            name="withdrawal_ack"
+            type="checkbox"
+            value="1"
+            {% if acknowledged %}checked{% endif %}
+            {% if errors.get('withdrawal_ack') %}aria-invalid="true" aria-describedby="withdrawal_ack-error"{% endif %}
+          >
+          <label for="withdrawal_ack">Cayma hakkı olmadığını okudum, onaylıyorum.</label>
+        </div>
+        {% if errors.get('withdrawal_ack') %}
+          <p id="withdrawal_ack-error" class="auth-form__error">{{ errors['withdrawal_ack'] }}</p>
+        {% endif %}
+      </div>
+
+      {# Sunucunun hesapladığı toplam; canlı güncelleme ayrı iş (FR-4.6.6). #}
+      <p>Toplam: <span id="order-total">{{ total_label }}</span></p>
+
+      <button type="submit">Siparişi ver</button>
+    </form>
+    {% endif %}
+  </div>
+{% endblock %}

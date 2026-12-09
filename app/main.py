@@ -17,6 +17,7 @@ from app.routers import (
     harvest_lists_router,
     legal_router,
     memberships_router,
+    orders_router,
 )
 from app.session import configure_session_middleware
 from app.templating import render
@@ -43,6 +44,7 @@ app.include_router(memberships_router)
 app.include_router(legal_router)
 app.include_router(applications_router)
 app.include_router(harvest_lists_router)
+app.include_router(orders_router)
 
 
 @app.get("/", response_class=HTMLResponse)
