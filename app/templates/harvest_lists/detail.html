@@ -4,7 +4,7 @@
 
 {% block content %}
   {% set errors = field_errors | default({}) %}
-  <div class="auth">
+  <div class="page">
     <h1>Hasat listesi</h1>
 
     {# Tek alan hatasında router aynı iletiyi error'a da koyar; o durumda ileti yalnız alanın altında gösterilir. #}
@@ -14,7 +14,7 @@
       </div>
     {% endif %}
 
-    <dl>
+    <dl class="meta-list">
       <dt>Üretici</dt>
       <dd id="harvest-list-producer">{{ producer_name }}</dd>
 
@@ -42,10 +42,10 @@
 
     {# Düzenleme formları yalnız liste sahibine ve liste taslakken gösterilir (FR-4.5.22). #}
     {% if can_edit %}
-    <form class="auth-form" method="post" action="/harvest-lists/{{ list_id }}/deadline">
+    <form class="form" method="post" action="/harvest-lists/{{ list_id }}/deadline">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-      <div class="auth-form__field">
+      <div class="field">
         <label for="order_deadline">Son sipariş tarihi ve saati</label>
         <input
           id="order_deadline"
@@ -60,16 +60,19 @@
         {% endif %}
       </div>
 
-      <button type="submit">Son sipariş zamanını kaydet</button>
-    </form>
-
-    {# Yayınlama düz form gönderimidir: başarıda sayfa yeniden yüklenir, formlar kalkar. #}
-    <form method="post" action="/harvest-lists/{{ list_id }}/publish">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button type="submit">Listeyi yayınla</button>
+      <button type="submit" class="btn btn--secondary">Son sipariş zamanını kaydet</button>
     </form>
     {% endif %}
 
     {% include "partials/harvest_items.html" %}
+
+    {# Yayınlama düz form gönderimidir: başarıda sayfa yeniden yüklenir, formlar kalkar.
+       Sayfanın tek birincil düğmesi budur; akışın sonunda, kalemlerin altında durur. #}
+    {% if can_edit %}
+    <form class="form-actions" method="post" action="/harvest-lists/{{ list_id }}/publish">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn">Listeyi yayınla</button>
+    </form>
+    {% endif %}
   </div>
 {% endblock %}

@@ -4,7 +4,8 @@
 
 {% block content %}
   {% set errors = field_errors | default({}) %}
-  <div class="auth">
+  <div class="page">
+    <p class="back-link"><a href="/groups/{{ group_id }}/harvest-lists">Hasat listelerine dön</a></p>
     <h1>Hasat listesi aç</h1>
 
     {# Tek alan hatasında router aynı iletiyi error'a da koyar; o durumda ileti yalnız alanın altında gösterilir. #}
@@ -14,10 +15,10 @@
       </div>
     {% endif %}
 
-    <form class="auth-form" method="post" action="/groups/{{ group_id }}/harvest-lists/new">
+    <form class="form" method="post" action="/groups/{{ group_id }}/harvest-lists/new">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-      <div class="auth-form__field">
+      <div class="field">
         <label for="order_deadline">Son sipariş tarihi ve saati</label>
         <input
           id="order_deadline"
@@ -32,7 +33,7 @@
         {% endif %}
       </div>
 
-      <button type="submit">Listeyi oluştur</button>
+      <button type="submit" class="btn">Listeyi oluştur</button>
     </form>
   </div>
 {% endblock %}
