@@ -39,6 +39,13 @@ class User(Base):
         server_default=text("0"),
     )
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Wrong delivery codes on the pickup screen; separate from the login lockout (K-027).
+    failed_pickup_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        server_default=text("0"),
+    )
+    pickup_locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
