@@ -71,8 +71,8 @@
               </div>
             </details>
           {% else %}
-            <a href="/login"{% if request.url.path == "/login" %} aria-current="page"{% endif %}>Giriş</a>
-            <a href="/register"{% if request.url.path == "/register" %} aria-current="page"{% endif %}>Kayıt</a>
+            <a href="/login{% if next_url %}?next={{ next_url | urlencode }}{% endif %}"{% if request.url.path == "/login" %} aria-current="page"{% endif %}>Giriş</a>
+            <a href="/register{% if next_url %}?next={{ next_url | urlencode }}{% endif %}"{% if request.url.path == "/register" %} aria-current="page"{% endif %}>Kayıt</a>
           {% endif %}
         </nav>
       </div>

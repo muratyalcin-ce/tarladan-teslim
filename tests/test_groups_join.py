@@ -1,5 +1,7 @@
+import html as html_lib
 import re
 from types import SimpleNamespace
+from urllib.parse import quote
 
 import pytest
 from sqlalchemy import func, select
@@ -42,6 +44,29 @@ def _extract_form_csrf(html: str, action: str) -> str:
     )
     assert token_match is not None, f"CSRF token not found in form action={action!r}"
     return token_match.group(1)
+
+
+def _auth_hrefs(page_html: str) -> set[str]:
+    """Collect every distinct link on the page that points to /login or /register."""
+    hrefs = re.findall(r'href="(/(?:login|register)(?:\?[^"]*)?)"', page_html)
+    return {html_lib.unescape(href) for href in hrefs}
+
+
+def _hidden_next(page_html: str) -> dict[str, str]:
+    """Return the hidden next field as form data, or an empty dict when it is absent."""
+    match = re.search(r'<input[^>]*name="next"[^>]*value="([^"]*)"', page_html)
+    return {"next": html_lib.unescape(match.group(1))} if match else {}
+
+
+async def _open_only_auth_link(async_client, *, invite_path: str, path: str):
+    """Open the invite page and follow its link to path; all such links must be identical."""
+    invite_page = await async_client.get(invite_path)
+    assert invite_page.status_code == 200
+    hrefs = {href for href in _auth_hrefs(invite_page.text) if href.split("?")[0] == path}
+    assert len(hrefs) == 1, f"Links to {path} differ: {sorted(hrefs)}"
+    page = await async_client.get(hrefs.pop())
+    assert page.status_code == 200
+    return page
 
 
 async def _login(async_client, *, email: str, password: str) -> None:
@@ -229,6 +254,161 @@ async def test_join_anonymous_register_flow_returns_to_join_page(async_client, d
     assert join_page.status_code == 200
     assert "Etimesgut Grubu" in join_page.text
     assert f'action="{invite_path}"' in join_page.text
+
+
+async def test_join_page_auth_links_all_carry_invite_path(async_client, db_session):
+    """FR-4.3.6: davet sayfasındaki tüm giriş ve kayıt bağlantıları davet adresini taşır."""
+    creator = await create_user(db_session, email="kurucu@example.com")
+    group = await create_group(db_session, creator=creator)
+    invite_path = f"/join/{group.invite_code}"
+
+    page = await async_client.get(invite_path)
+
+    assert page.status_code == 200
+    assert _auth_hrefs(page.text) == {
+        f"/login?next={invite_path}",
+        f"/register?next={invite_path}",
+    }
+
+
+@pytest.mark.parametrize("path", ["/login", "/register"])
+async def test_auth_page_links_keep_existing_next(async_client, path: str):
+    """FR-4.3.6, FR-4.1.25: giriş ve kayıt sayfaları arasında geçişte next korunur."""
+    page = await async_client.get(f"{path}?next=/join/davet-kodu-123")
+
+    assert page.status_code == 200
+    assert _auth_hrefs(page.text) == {
+        "/login?next=/join/davet-kodu-123",
+        "/register?next=/join/davet-kodu-123",
+    }
+
+
+@pytest.mark.parametrize("path", ["/login", "/register"])
+@pytest.mark.parametrize("unsafe_next", [None, "https://evil.example/phish", "//evil.example"])
+async def test_auth_page_links_stay_plain_without_safe_next(
+    async_client,
+    path: str,
+    unsafe_next: str | None,
+):
+    """FR-4.1.26: next yoksa ya da güvensizse hiçbir bağlantı next taşımaz."""
+    query = f"?next={quote(unsafe_next, safe='')}" if unsafe_next else ""
+
+    page = await async_client.get(f"{path}{query}")
+
+    assert page.status_code == 200
+    assert _auth_hrefs(page.text) == {"/login", "/register"}
+
+
+async def test_join_register_returns_to_invite_after_422(async_client, db_session):
+    """FR-4.3.6, FR-4.1.25: kayıt formu hata verse de kullanıcı davet sayfasına döner."""
+    creator = await create_user(db_session, email="kurucu@example.com")
+    group = await create_group(db_session, creator=creator)
+    invite_path = f"/join/{group.invite_code}"
+    form = {
+        "display_name": "Yeni Katılımcı",
+        "email": "yeni-katilimci@example.com",
+        "kvkk_accepted": "1",
+    }
+
+    register_page = await _open_only_auth_link(
+        async_client,
+        invite_path=invite_path,
+        path="/register",
+    )
+    invalid = await async_client.post(
+        "/register",
+        data={
+            **form,
+            "password": "kisa",
+            "password_confirm": "kisa",
+            **_hidden_next(register_page.text),
+            "csrf_token": _extract_form_csrf(register_page.text, "/register"),
+        },
+        follow_redirects=False,
+    )
+    assert invalid.status_code == 422
+
+    corrected = await async_client.post(
+        "/register",
+        data={
+            **form,
+            "password": "GucluParola123!",
+            "password_confirm": "GucluParola123!",
+            **_hidden_next(invalid.text),
+            "csrf_token": _extract_form_csrf(invalid.text, "/register"),
+        },
+        follow_redirects=False,
+    )
+    assert corrected.status_code == 303
+    assert corrected.headers["location"] == invite_path
+
+
+async def test_join_login_returns_to_invite_after_401(async_client, db_session):
+    """FR-4.3.6, FR-4.1.25: hatalı girişten sonra doğru giriş davet sayfasına döner."""
+    password = "GucluParola123!"
+    creator = await create_user(db_session, email="kurucu@example.com")
+    joiner = await create_user(db_session, email="katilimci@example.com", password=password)
+    group = await create_group(db_session, creator=creator)
+    invite_path = f"/join/{group.invite_code}"
+    joiner_email = joiner.email
+
+    login_page = await _open_only_auth_link(
+        async_client,
+        invite_path=invite_path,
+        path="/login",
+    )
+    failed = await async_client.post(
+        "/login",
+        data={
+            "email": joiner_email,
+            "password": "YanlisParola123!",
+            **_hidden_next(login_page.text),
+            "csrf_token": _extract_form_csrf(login_page.text, "/login"),
+        },
+        follow_redirects=False,
+    )
+    assert failed.status_code == 401
+
+    success = await async_client.post(
+        "/login",
+        data={
+            "email": joiner_email,
+            "password": password,
+            **_hidden_next(failed.text),
+            "csrf_token": _extract_form_csrf(failed.text, "/login"),
+        },
+        follow_redirects=False,
+    )
+    assert success.status_code == 303
+    assert success.headers["location"] == invite_path
+
+
+@pytest.mark.parametrize("unsafe_next", ["https://evil.example/phish", "//evil.example"])
+async def test_register_ignores_unsafe_next_and_redirects_home(
+    async_client,
+    db_session,
+    unsafe_next: str,
+):
+    """FR-4.1.26: kayıtta dış adres forma yazılmaz, elle gönderilse de yok sayılır."""
+    register_page = await async_client.get(f"/register?next={quote(unsafe_next, safe='')}")
+    assert register_page.status_code == 200
+    assert _hidden_next(register_page.text) == {}
+
+    response = await async_client.post(
+        "/register",
+        data={
+            "display_name": "Yeni Kullanıcı",
+            "email": "yeni-kullanici@example.com",
+            "password": "GucluParola123!",
+            "password_confirm": "GucluParola123!",
+            "kvkk_accepted": "1",
+            "next": unsafe_next,
+            "csrf_token": _extract_form_csrf(register_page.text, "/register"),
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
 
 
 async def test_join_post_anonymous_redirects_to_login_without_creating_membership(
