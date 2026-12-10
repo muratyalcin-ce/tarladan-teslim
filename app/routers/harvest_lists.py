@@ -112,6 +112,7 @@ async def _render_detail_page(
     can_remove: bool,
     can_order: bool = False,
     can_view_collection: bool = False,
+    can_view_delivery: bool = False,
     order_deadline_value: str | None = None,
     status_code: int = status.HTTP_200_OK,
     error: str | None = None,
@@ -122,7 +123,8 @@ async def _render_detail_page(
 
     can_order: "Sipariş ver" link for an active consumer on a published, open
     list (FR-4.6.4). can_view_collection: "Toplama listesi" link for the owner
-    producer (FR-4.7.1).
+    producer (FR-4.7.1). can_view_delivery: "Teslim listesi" link, same rule
+    (FR-4.8.1).
 
     The header is read with a fresh query, so an object expired by a rollback
     is never touched.
@@ -142,6 +144,7 @@ async def _render_detail_page(
             "group_id": header["group_id"],
             "can_order": can_order,
             "can_view_collection": can_view_collection,
+            "can_view_delivery": can_view_delivery,
             "producer_name": header["producer_name"],
             "status_label": get_status_label(
                 header["status"], header["order_deadline"], harvest_service.utc_now()
@@ -321,6 +324,7 @@ async def harvest_list_detail_page(
         can_remove=(access.role == ROLE_MANAGER and not access.is_draft and not access.is_closed),
         can_order=(access.role == ROLE_CONSUMER and not access.is_draft and not access.is_closed),
         can_view_collection=access.is_owner,
+        can_view_delivery=access.is_owner,
     )
 
 

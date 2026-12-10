@@ -455,3 +455,32 @@ async def require_order_owner(
         harvest_list_id=order.harvest_list_id,
         membership_id=order.consumer_membership_id,
     )
+
+
+@dataclass(frozen=True, slots=True)
+class OrderProducerAccess:
+    """An order on the current producer's own list; plain values only, no ORM objects."""
+
+    order_id: int
+    harvest_list_id: int
+
+
+async def require_order_producer(
+    order_id: int,
+    db: Annotated[AsyncSession, Depends(get_session)],
+    current_user: Annotated[User, Depends(require_user)],
+) -> OrderProducerAccess:
+    """Require the user to be the producer who owns the order's harvest list (FR-4.8.8).
+
+    A missing order raises HTTP 404 (FR-4.8.2). Ownership is decided by
+    require_harvest_list_owner, so consumers, other producers and the group
+    manager get HTTP 403.
+    """
+    list_id = await db.scalar(select(Order.harvest_list_id).where(Order.id == order_id))
+    if list_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=NOT_FOUND_MESSAGE,
+        )
+    await require_harvest_list_owner(list_id=list_id, db=db, current_user=current_user)
+    return OrderProducerAccess(order_id=order_id, harvest_list_id=list_id)

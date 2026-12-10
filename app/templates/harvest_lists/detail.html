@@ -35,6 +35,11 @@
     <p><a id="collection-link" href="/harvest-lists/{{ list_id }}/collection">Toplama listesi</a></p>
     {% endif %}
 
+    {# Teslim listesi bağlantısı yalnız listenin sahibi Üreticiye (FR-4.8.1). #}
+    {% if can_view_delivery %}
+    <p><a id="delivery-link" href="/harvest-lists/{{ list_id }}/delivery">Teslim listesi</a></p>
+    {% endif %}
+
     {# Düzenleme formları yalnız liste sahibine ve liste taslakken gösterilir (FR-4.5.22). #}
     {% if can_edit %}
     <form class="auth-form" method="post" action="/harvest-lists/{{ list_id }}/deadline">
