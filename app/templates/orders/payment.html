@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Ödeme · {{ app_name }}{% endblock %}
+
+{% block content %}
+  <h1>Ödeme</h1>
+
+  {# 409/403 durumunda yalnız ileti gösterilir; sipariş verisi ve form yok (FR-4.6.24, UC5 A10). #}
+  {% if error %}
+    <p id="payment-error" class="auth-form__error" role="alert">{{ error }}</p>
+  {% else %}
+    <ul id="payment-items">
+      {% for item in items %}
+        <li id="payment-item-{{ item.id }}">{{ item.name }}: {{ item.quantity }} {{ item.unit }}</li>
+      {% endfor %}
+    </ul>
+
+    <p>Toplam: <span id="payment-total">{{ total_label }}</span></p>
+
+    {# Simüle ödeme: kart numarası, güvenlik kodu gibi hiçbir ödeme alanı yok (FR-4.6.20). #}
+    <p id="payment-simulation">{{ simulation_message }}</p>
+
+    <form method="post" action="/orders/{{ order_id }}/payment">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit">Ödemeyi tamamla</button>
+    </form>
+  {% endif %}
+{% endblock %}

@@ -487,6 +487,7 @@ def _list_header_query():
     return (
         select(
             HarvestList.id,
+            HarvestList.group_id,
             HarvestList.status,
             HarvestList.order_deadline,
             HarvestList.producer_membership_id,
@@ -501,6 +502,7 @@ async def get_list_header(db: AsyncSession, list_id: int) -> dict:
     """Return the list's status, deadline and producer name as plain values (FR-4.5.26)."""
     row = (await db.execute(_list_header_query().where(HarvestList.id == list_id))).one()
     return {
+        "group_id": row.group_id,
         "status": row.status,
         "order_deadline": row.order_deadline,
         "producer_name": row.display_name,

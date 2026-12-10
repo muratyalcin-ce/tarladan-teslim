@@ -14,6 +14,7 @@ from app.models.group_pickup_days import GroupPickupDay
 from app.models.groups import Group
 from app.models.memberships import Membership
 from app.permissions import ROLE_CONSUMER, ROLE_MANAGER, ROLE_PRODUCER, STATUS_ACTIVE
+from app.services.content_filter import CONTACT_INFO_MESSAGE, contains_contact_info
 
 logger = logging.getLogger(__name__)
 
@@ -199,6 +200,8 @@ def _validate_group_input(
         field_errors["name"] = f"Grup adı en az {MIN_GROUP_NAME_LENGTH} karakter olmalıdır."
     elif len(cleaned_name) > MAX_GROUP_NAME_LENGTH:
         field_errors["name"] = f"Grup adı en fazla {MAX_GROUP_NAME_LENGTH} karakter olabilir."
+    elif contains_contact_info(cleaned_name):
+        field_errors["name"] = CONTACT_INFO_MESSAGE
 
     cleaned_pickup_point = pickup_point.strip()
     if not cleaned_pickup_point:
@@ -211,6 +214,8 @@ def _validate_group_input(
         field_errors["pickup_point"] = (
             f"Teslim noktası en fazla {MAX_PICKUP_POINT_LENGTH} karakter olabilir."
         )
+    elif contains_contact_info(cleaned_pickup_point):
+        field_errors["pickup_point"] = CONTACT_INFO_MESSAGE
 
     parsed_days, parsed_window_days, schedule_errors = _validate_schedule_input(
         pickup_days=pickup_days,

@@ -13,6 +13,7 @@ from app.security import (
     password_policy_errors,
     verify_password,
 )
+from app.services.content_filter import CONTACT_INFO_MESSAGE, contains_contact_info
 
 INVALID_CREDENTIALS_MESSAGE = "E-posta veya parola hatalı."
 DUPLICATE_EMAIL_MESSAGE = "Bu e-posta adresiyle zaten bir hesap kayıtlı."
@@ -61,6 +62,8 @@ async def register_user(
         field_errors["display_name"] = (
             f"Ad soyad en fazla {MAX_DISPLAY_NAME_LENGTH} karakter olabilir."
         )
+    elif contains_contact_info(cleaned_name):
+        field_errors["display_name"] = CONTACT_INFO_MESSAGE
 
     raw_email = email.strip()
     normalized_email = ""

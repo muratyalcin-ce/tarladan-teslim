@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Siparişlerim · {{ app_name }}{% endblock %}
+
+{% block content %}
+  <h1>Siparişlerim</h1>
+
+  {# Yalnız oturumdaki kullanıcının siparişleri, en yeni üstte (FR-4.6.26, FR-4.6.28). #}
+  {% if orders %}
+    <ul id="orders-list">
+      {% for order in orders %}
+        <li id="order-{{ order.id }}">
+          <ul>
+            {% for item in order.lines %}
+              <li>{{ item.name }}: {{ item.quantity }} {{ item.unit }}</li>
+            {% endfor %}
+          </ul>
+          <p>Toplam: <span id="order-{{ order.id }}-total">{{ order.total_label }}</span></p>
+          <p>Durum: <span id="order-{{ order.id }}-status">{{ order.status_label }}</span></p>
+          {# Ödeme bekleyen siparişte ödeme sayfasına bağlantı (FR-4.6.29). #}
+          {% if order.can_pay %}
+            <p><a id="order-{{ order.id }}-pay" href="/orders/{{ order.id }}/payment">Ödeme sayfasına git</a></p>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p id="orders-empty">{{ empty_message }}</p>
+  {% endif %}
+{% endblock %}

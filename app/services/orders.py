@@ -1,27 +1,56 @@
-"""UC5 Ön Sipariş Ver: sipariş formu doğrulaması ve sipariş oluşturma (İsterler 4.6)."""
+"""UC5 Ön Sipariş Ver: sipariş, simüle ödeme, Siparişlerim ve okuma anında iptal (İsterler 4.6)."""
 
 import logging
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import UNEXPECTED_ERROR_MESSAGE, is_db_connection_error
 from app.models.catalog_products import CatalogProduct
 from app.models.harvest_list_items import HarvestListItem
+from app.models.harvest_lists import HarvestList
+from app.models.memberships import Membership
 from app.models.order_items import OrderItem
 from app.models.orders import Order
+from app.permissions import (
+    LIST_STATUS_PUBLISHED,
+    ROLE_CONSUMER,
+    STATUS_ACTIVE,
+    is_harvest_list_closed,
+)
 from app.services.harvest_lists import format_price_tr
 
 logger = logging.getLogger(__name__)
 
 ORDER_STATUS_PENDING_PAYMENT = "pending_payment"
+ORDER_STATUS_PAID = "paid"
+ORDER_STATUS_READY_FOR_PICKUP = "ready_for_pickup"
+ORDER_STATUS_PICKED_UP = "picked_up"
+ORDER_STATUS_CANCELLED = "cancelled"
 PAYMENT_STATUS_UNPAID = "unpaid"
+PAYMENT_STATUS_PAID = "paid"
+
+# Durum metinleri (FR-4.6.27); büyük/küçük harf hasat listesi etiketleriyle aynı düzende.
+ORDER_STATUS_LABELS: dict[str, str] = {
+    ORDER_STATUS_PENDING_PAYMENT: "Ödeme bekliyor",
+    ORDER_STATUS_PAID: "Ödendi",
+    ORDER_STATUS_READY_FOR_PICKUP: "Teslimata hazır",
+    ORDER_STATUS_PICKED_UP: "Teslim edildi",
+    ORDER_STATUS_CANCELLED: "İptal edildi",
+}
+ORDER_STATUS_LABEL_NOT_PICKED_UP = "Alınmadı"
+
+ALREADY_PAID_MESSAGE = "Bu siparişin ödemesi zaten yapıldı."
+ORDER_CANCELLED_MESSAGE = "Bu sipariş iptal edildi."
+NO_ORDERS_MESSAGE = "Henüz siparişiniz yok."
+PAYMENT_SIMULATION_MESSAGE = "Bu ödeme adımı bir simülasyondur. Kart bilgisi istenmez."
 
 ORDER_CLOSED_MESSAGE = "Son sipariş zamanı geçtiği için bu listeye sipariş verilemez."
 ORDER_QUANTITY_INVALID_MESSAGE = "Miktar 0 ya da pozitif bir tam sayı olmalıdır."
@@ -282,3 +311,311 @@ async def create_order(
         logger.warning("Order creation database error: %s", type(exc).__name__)
         return OrderResult(error=UNEXPECTED_ERROR_MESSAGE)
     return OrderResult(order_id=order_id)
+
+
+# Okuma anında iptal (FR-4.6.31 – FR-4.6.33) ------------------------------------
+
+
+class OrderCancelError(Exception):
+    """Okuma anında iptal veritabanı hatasıyla geri alındı; çağıran 500 döner."""
+
+
+def _now() -> datetime:
+    """İstek zamanı; testler app.services.harvest_lists.utc_now'ı sabitler."""
+    from app.services import harvest_lists as harvest_service
+
+    return harvest_service.utc_now()
+
+
+async def _lock_expired_orders(db: AsyncSession, *, now: datetime, filters: list) -> list[int]:
+    """Son sipariş zamanı geçmiş listelerin ödeme bekleyen siparişlerini id sırasıyla kilitler.
+
+    READ COMMITTED'da FOR UPDATE, başka işlemin kilitlediği satırı bekledikten sonra
+    WHERE koşulunu yeniden değerlendirir: o arada ödenmiş ya da iptal edilmiş sipariş
+    sonuçta yer almaz.
+    """
+    result = await db.scalars(
+        select(Order.id)
+        .join(HarvestList, HarvestList.id == Order.harvest_list_id)
+        .where(
+            Order.status == ORDER_STATUS_PENDING_PAYMENT,
+            HarvestList.status == LIST_STATUS_PUBLISHED,
+            HarvestList.order_deadline <= now,
+            *filters,
+        )
+        .order_by(Order.id)
+        .with_for_update(of=Order)
+    )
+    return list(result)
+
+
+async def _cancel_locked(db: AsyncSession, order_ids: list[int]) -> list[int]:
+    """Kilitli siparişleri iptal eder ve ayrılan miktarları kalemlere geri yazar.
+
+    Durum güncellemesi koşulludur: yalnız hâlâ ödeme bekleyen sipariş iptal edilir
+    ve stok yalnız RETURNING'le dönen siparişler için geri yazılır; aynı sipariş
+    iki kez iptal edilmez, stok iki kez artmaz. Kalemler id sırasıyla kilitlenir
+    (_lock_items ile aynı sıra); kilit sırası her yerde orders → harvest_list_items.
+    Commit çağırana aittir (tek işlem, FR-4.6.32).
+    """
+    if not order_ids:
+        return []
+    cancelled = list(
+        await db.scalars(
+            update(Order)
+            .where(Order.id.in_(order_ids), Order.status == ORDER_STATUS_PENDING_PAYMENT)
+            .values(status=ORDER_STATUS_CANCELLED)
+            .returning(Order.id)
+            .execution_options(synchronize_session=False)
+        )
+    )
+    if not cancelled:
+        return []
+
+    totals = (
+        await db.execute(
+            select(OrderItem.harvest_list_item_id, func.sum(OrderItem.quantity))
+            .where(OrderItem.order_id.in_(cancelled))
+            .group_by(OrderItem.harvest_list_item_id)
+            .order_by(OrderItem.harvest_list_item_id)
+        )
+    ).all()
+    item_ids = [item_id for item_id, _ in totals]
+    await db.execute(
+        select(HarvestListItem.id)
+        .where(HarvestListItem.id.in_(item_ids))
+        .order_by(HarvestListItem.id)
+        .with_for_update()
+    )
+    for item_id, quantity in totals:
+        await db.execute(
+            update(HarvestListItem)
+            .where(HarvestListItem.id == item_id)
+            .values(quantity_available=HarvestListItem.quantity_available + int(quantity))
+            .execution_options(synchronize_session=False)
+        )
+    return cancelled
+
+
+async def cancel_expired_orders(
+    db: AsyncSession,
+    *,
+    harvest_list_id: int | None = None,
+    group_id: int | None = None,
+    consumer_user_id: int | None = None,
+    order_id: int | None = None,
+    now: datetime | None = None,
+) -> list[int]:
+    """Okuma anında iptal: kapsamdaki, son sipariş zamanı geçmiş listelerin ödeme bekleyen
+    siparişlerini iptal eder ve stoğu geri yazar (FR-4.6.31 – FR-4.6.33).
+
+    Kapsam: liste, grup, oturumdaki kullanıcının aktif Tüketici üyelikleri ya da tek
+    sipariş. İptal edilecek sipariş yoksa hiçbir şey yazılmaz. Durum değişikliği ve
+    geri yazım tek işlemdedir; hata olursa hiçbiri kalmaz. Bağlantı hatası yeniden
+    fırlatılır (503); diğer hatada OrderCancelError (500). Arka plan işi yok; bu
+    fonksiyon yalnız sipariş ya da listeyi okuyan isteklerden çağrılır.
+    """
+    filters: list = []
+    if harvest_list_id is not None:
+        filters.append(Order.harvest_list_id == harvest_list_id)
+    if group_id is not None:
+        filters.append(HarvestList.group_id == group_id)
+    if order_id is not None:
+        filters.append(Order.id == order_id)
+    if consumer_user_id is not None:
+        filters.append(
+            Order.consumer_membership_id.in_(
+                select(Membership.id).where(
+                    Membership.user_id == consumer_user_id,
+                    Membership.role == ROLE_CONSUMER,
+                    Membership.status == STATUS_ACTIVE,
+                )
+            )
+        )
+    if not filters:
+        raise ValueError("cancel_expired_orders needs a scope")
+
+    try:
+        locked = await _lock_expired_orders(db, now=now or _now(), filters=filters)
+        if not locked:
+            # Kilit yok, yazım yok: açık işlem yalnız okuma içerir.
+            await db.commit()
+            return []
+        cancelled = await _cancel_locked(db, locked)
+        await db.commit()
+    except SQLAlchemyError as exc:
+        await db.rollback()
+        if is_db_connection_error(exc):
+            # The handler turns this into 503 (FR-4.10.22).
+            raise
+        logger.warning("Order cancellation database error: %s", type(exc).__name__)
+        raise OrderCancelError from None
+    return cancelled
+
+
+# Simüle ödeme (FR-4.6.19 – FR-4.6.25) ------------------------------------------
+
+
+def payment_conflict_message(status: str) -> str | None:
+    """Ödeme isteği 409 mu? Ödendi ya da sonraki durum / iptal edildi (FR-4.6.24)."""
+    if status == ORDER_STATUS_CANCELLED:
+        return ORDER_CANCELLED_MESSAGE
+    if status in (ORDER_STATUS_PAID, ORDER_STATUS_READY_FOR_PICKUP, ORDER_STATUS_PICKED_UP):
+        return ALREADY_PAID_MESSAGE
+    return None
+
+
+@dataclass(slots=True)
+class PaymentResult:
+    conflict_message: str | None = None
+    error: str | None = None
+
+    @property
+    def is_success(self) -> bool:
+        return self.conflict_message is None and self.error is None
+
+
+async def _lock_order(db: AsyncSession, order_id: int):
+    """Siparişi kilitler; durumunu ve listesinin kapanma bilgisini okur."""
+    return (
+        await db.execute(
+            select(
+                Order.status,
+                HarvestList.status.label("list_status"),
+                HarvestList.order_deadline,
+            )
+            .join(HarvestList, HarvestList.id == Order.harvest_list_id)
+            .where(Order.id == order_id)
+            .with_for_update(of=Order)
+        )
+    ).one_or_none()
+
+
+async def pay_order(
+    db: AsyncSession, *, order_id: int, now: datetime | None = None
+) -> PaymentResult:
+    """Simüle ödeme: ödeme bekliyor → ödendi (FR-4.6.22).
+
+    Sipariş satırı kilitlidir: iki eşzamanlı ödemede ya da ödeme ile okuma anında
+    iptal yarışında yalnız biri kazanır. Liste kapanmışsa sipariş aynı işlemde
+    iptal edilir ve 409 "iptal edildi" döner. Kart verisi okunmaz (FR-4.6.23).
+    """
+    now = now or _now()
+    try:
+        row = await _lock_order(db, order_id)
+        if row is None:
+            await db.rollback()
+            return PaymentResult(error=UNEXPECTED_ERROR_MESSAGE)
+
+        if row.status == ORDER_STATUS_PENDING_PAYMENT and is_harvest_list_closed(
+            status=row.list_status, order_deadline=row.order_deadline, now=now
+        ):
+            await _cancel_locked(db, [order_id])
+            await db.commit()
+            return PaymentResult(conflict_message=ORDER_CANCELLED_MESSAGE)
+
+        conflict = payment_conflict_message(row.status)
+        if conflict is not None:
+            await db.rollback()
+            return PaymentResult(conflict_message=conflict)
+
+        await db.execute(
+            update(Order)
+            .where(Order.id == order_id, Order.status == ORDER_STATUS_PENDING_PAYMENT)
+            .values(status=ORDER_STATUS_PAID, payment_status=PAYMENT_STATUS_PAID)
+            .execution_options(synchronize_session=False)
+        )
+        await db.commit()
+    except SQLAlchemyError as exc:
+        await db.rollback()
+        if is_db_connection_error(exc):
+            raise
+        logger.warning("Order payment database error: %s", type(exc).__name__)
+        return PaymentResult(error=UNEXPECTED_ERROR_MESSAGE)
+    return PaymentResult()
+
+
+async def get_order_status(db: AsyncSession, order_id: int) -> str | None:
+    return await db.scalar(select(Order.status).where(Order.id == order_id))
+
+
+async def _order_lines(db: AsyncSession, order_ids: list[int]) -> dict[int, list[dict]]:
+    """Siparişlerin kalemleri tek sorguda; sipariş id'sine göre gruplanır (N+1 yok)."""
+    lines: dict[int, list[dict]] = {order_id: [] for order_id in order_ids}
+    if not order_ids:
+        return lines
+    result = await db.execute(
+        select(
+            OrderItem.id,
+            OrderItem.order_id,
+            OrderItem.product_name,
+            OrderItem.unit,
+            OrderItem.quantity,
+        )
+        .where(OrderItem.order_id.in_(order_ids))
+        .order_by(OrderItem.order_id, OrderItem.id)
+    )
+    for row in result.all():
+        lines[row.order_id].append(
+            {"id": row.id, "name": row.product_name, "unit": row.unit, "quantity": row.quantity}
+        )
+    return lines
+
+
+async def get_order_summary(db: AsyncSession, order_id: int) -> dict:
+    """Ödeme sayfası: siparişin ürünleri, miktarları ve toplamı (FR-4.6.19)."""
+    total = await db.scalar(select(Order.total_amount).where(Order.id == order_id))
+    lines = await _order_lines(db, [order_id])
+    return {"items": lines[order_id], "total_label": format_price_tr(total)}
+
+
+# Siparişlerim (FR-4.6.26 – FR-4.6.30) ------------------------------------------
+
+
+def order_status_label(status: str, pickup_deadline: datetime | None, now: datetime) -> str:
+    """Durum metni; "Alınmadı" saklanmaz, okunurken hesaplanır (FR-4.6.27, FR-4.10.17).
+
+    Teslimata hazır bir siparişin alma süresi sınır anında dolmuş sayılır.
+    """
+    if (
+        status == ORDER_STATUS_READY_FOR_PICKUP
+        and pickup_deadline is not None
+        and pickup_deadline <= now
+    ):
+        return ORDER_STATUS_LABEL_NOT_PICKED_UP
+    return ORDER_STATUS_LABELS.get(status, status)
+
+
+async def list_user_orders(
+    db: AsyncSession, *, user_id: int, now: datetime | None = None
+) -> list[dict]:
+    """Kullanıcının bütün gruplardaki aktif Tüketici üyelikleri üzerinden siparişleri.
+
+    En yeni üstte: created_at azalan, eşitlikte id azalan (FR-4.6.28). Kalemler
+    ikinci tek sorguyla gelir; toplam 2 sorgu.
+    """
+    now = now or _now()
+    rows = (
+        await db.execute(
+            select(Order.id, Order.status, Order.total_amount, Order.pickup_deadline)
+            .join(Membership, Membership.id == Order.consumer_membership_id)
+            .where(
+                Membership.user_id == user_id,
+                Membership.role == ROLE_CONSUMER,
+                Membership.status == STATUS_ACTIVE,
+            )
+            .order_by(Order.created_at.desc(), Order.id.desc())
+        )
+    ).all()
+    lines = await _order_lines(db, [row.id for row in rows])
+    return [
+        {
+            "id": row.id,
+            # "items" değil: Jinja'da order.items dict'in .items() metoduna çözülür.
+            "lines": lines[row.id],
+            "total_label": format_price_tr(row.total_amount),
+            "status_label": order_status_label(row.status, row.pickup_deadline, now),
+            "can_pay": row.status == ORDER_STATUS_PENDING_PAYMENT,
+        }
+        for row in rows
+    ]

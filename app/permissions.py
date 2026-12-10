@@ -402,3 +402,56 @@ async def require_harvest_list_manager(
             detail=FORBIDDEN_MESSAGE,
         )
     return harvest_list
+
+
+@dataclass(frozen=True, slots=True)
+class OrderAccess:
+    """The current user's own order; plain values only, no ORM objects."""
+
+    order_id: int
+    harvest_list_id: int
+    membership_id: int
+
+
+async def require_order_owner(
+    order_id: int,
+    db: Annotated[AsyncSession, Depends(get_session)],
+    current_user: Annotated[User, Depends(require_user)],
+) -> OrderAccess:
+    """Require the order to belong to the user's active consumer membership.
+
+    A missing order raises HTTP 404 (FR-4.6.2); any other user, including the
+    list's producer and the group manager, gets HTTP 403 (FR-4.6.21). The
+    membership is read from the database on every request (FR-4.10.2).
+    """
+    order = (
+        await db.execute(
+            select(Order.id, Order.harvest_list_id, Order.consumer_membership_id).where(
+                Order.id == order_id
+            )
+        )
+    ).one_or_none()
+    if order is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=NOT_FOUND_MESSAGE,
+        )
+
+    owner = await db.scalar(
+        select(Membership.id).where(
+            Membership.id == order.consumer_membership_id,
+            Membership.user_id == current_user.id,
+            Membership.role == ROLE_CONSUMER,
+            Membership.status == STATUS_ACTIVE,
+        )
+    )
+    if owner is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=FORBIDDEN_MESSAGE,
+        )
+    return OrderAccess(
+        order_id=order.id,
+        harvest_list_id=order.harvest_list_id,
+        membership_id=order.consumer_membership_id,
+    )
