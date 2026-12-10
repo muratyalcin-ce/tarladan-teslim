@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Toplama Listesi · {{ app_name }}{% endblock %}
+
+{% block content %}
+  <h1>Toplama listesi</h1>
+
+  {# Salt okunur: düzenleme alanı yok (FR-4.7.8). Her açılışta siparişlerden yeniden hesaplanır (FR-4.7.9). #}
+  {% if rows %}
+  <table id="collection-table">
+    <thead>
+      <tr><th scope="col">Ürün</th><th scope="col">Birim</th><th scope="col">Toplam miktar</th></tr>
+    </thead>
+    <tbody>
+    {% for row in rows %}
+      <tr id="collection-item-{{ row.id }}"><td>{{ row.name }}</td><td>{{ row.unit }}</td><td>{{ row.total_quantity }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p id="collection-empty">{{ empty_message }}</p>
+  {% endif %}
+{% endblock %}

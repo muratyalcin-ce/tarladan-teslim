@@ -47,6 +47,7 @@ from app.services.harvest_lists import (
     to_datetime_local_value,
     update_order_deadline,
 )
+from app.services.orders import NO_PAID_ORDERS_MESSAGE, list_collection_rows
 from app.templating import render
 
 router = APIRouter()
@@ -110,6 +111,7 @@ async def _render_detail_page(
     can_edit: bool,
     can_remove: bool,
     can_order: bool = False,
+    can_view_collection: bool = False,
     order_deadline_value: str | None = None,
     status_code: int = status.HTTP_200_OK,
     error: str | None = None,
@@ -119,7 +121,8 @@ async def _render_detail_page(
     """Render the list page (FR-4.5.26).
 
     can_order: "Sipariş ver" link for an active consumer on a published, open
-    list (FR-4.6.4).
+    list (FR-4.6.4). can_view_collection: "Toplama listesi" link for the owner
+    producer (FR-4.7.1).
 
     The header is read with a fresh query, so an object expired by a rollback
     is never touched.
@@ -138,6 +141,7 @@ async def _render_detail_page(
             "list_id": list_id,
             "group_id": header["group_id"],
             "can_order": can_order,
+            "can_view_collection": can_view_collection,
             "producer_name": header["producer_name"],
             "status_label": get_status_label(
                 header["status"], header["order_deadline"], harvest_service.utc_now()
@@ -316,6 +320,35 @@ async def harvest_list_detail_page(
         can_edit=access.is_owner and access.is_draft,
         can_remove=(access.role == ROLE_MANAGER and not access.is_draft and not access.is_closed),
         can_order=(access.role == ROLE_CONSUMER and not access.is_draft and not access.is_closed),
+        can_view_collection=access.is_owner,
+    )
+
+
+@router.get("/harvest-lists/{list_id}/collection", response_class=HTMLResponse)
+async def collection_page(
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_session)],
+    harvest_list: Annotated[HarvestList, Depends(require_harvest_list_owner)],
+):
+    """UC6 Toplama listesi: paid order items summed per list item (FR-4.7.1 – FR-4.7.11).
+
+    Only the owner producer (403 for others, 404 for a missing list). GET only:
+    the page has no edit fields and a POST gets 405 (FR-4.7.8). Computed on
+    every request from the current orders; nothing is stored (FR-4.7.9).
+    """
+    # Read before the cancel commit, which would expire the ORM object.
+    list_id = harvest_list.id
+    # Read-time cancel after the permission check, before the page data (FR-4.6.31).
+    await run_read_time_cancel(db, harvest_list_id=list_id)
+    return render(
+        request,
+        "harvest_lists/collection.html",
+        {
+            "list_id": list_id,
+            "rows": await list_collection_rows(db, list_id),
+            "empty_message": NO_PAID_ORDERS_MESSAGE,
+        },
+        headers=NO_STORE_HEADERS,
     )
 
 
