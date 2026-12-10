@@ -5,6 +5,7 @@ from app.routers.groups import router as groups_router
 from app.routers.harvest_lists import router as harvest_lists_router
 from app.routers.legal import router as legal_router
 from app.routers.memberships import router as memberships_router
+from app.routers.notifications import router as notifications_router
 from app.routers.orders import router as orders_router
 
 __all__ = [
@@ -15,5 +16,6 @@ __all__ = [
     "harvest_lists_router",
     "legal_router",
     "memberships_router",
+    "notifications_router",
     "orders_router",
 ]

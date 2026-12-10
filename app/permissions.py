@@ -11,6 +11,7 @@ from app.errors import FORBIDDEN_MESSAGE, NOT_FOUND_MESSAGE
 from app.models.groups import Group
 from app.models.harvest_lists import HarvestList
 from app.models.memberships import Membership
+from app.models.notifications import Notification
 from app.models.orders import Order
 from app.models.users import User
 from app.security import build_login_redirect_url
@@ -484,3 +485,28 @@ async def require_order_producer(
         )
     await require_harvest_list_owner(list_id=list_id, db=db, current_user=current_user)
     return OrderProducerAccess(order_id=order_id, harvest_list_id=list_id)
+
+
+async def require_notification_owner(
+    notification_id: int,
+    db: Annotated[AsyncSession, Depends(get_session)],
+    current_user: Annotated[User, Depends(require_user)],
+) -> int:
+    """Require the notification to belong to the user and return its id (FR-4.8.24).
+
+    A missing notification raises HTTP 404; another user's notification gets HTTP 403.
+    """
+    owner_id = await db.scalar(
+        select(Notification.user_id).where(Notification.id == notification_id)
+    )
+    if owner_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=NOT_FOUND_MESSAGE,
+        )
+    if owner_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=FORBIDDEN_MESSAGE,
+        )
+    return notification_id

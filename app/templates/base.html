@@ -37,6 +37,10 @@
           <a href="/"{% if request.url.path == "/" %} aria-current="page"{% endif %}>Ana Sayfa</a>
 
           {% if current_user %}
+            {# Okunmamış bildirim sayısı CurrentUserMiddleware'den gelir (FR-4.8.22); sayılmadıysa (/static) gösterilmez. #}
+            {% if unread_count is not none %}
+            <a id="notifications-link" href="/notifications">Bildirimler <span id="unread-count">{{ unread_count }}</span></a>
+            {% endif %}
             {% set name_parts = current_user.display_name.split() %}
             {% set initials = (name_parts[0][0] ~ (name_parts[1][0] if name_parts|length > 1 else ""))|upper %}
             <details class="user-menu">

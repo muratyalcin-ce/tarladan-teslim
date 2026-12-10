@@ -21,6 +21,8 @@ def render(
     data = {
         "app_name": "Tarladan Teslim",
         "current_user": get_current_user(request),
+        # Set by CurrentUserMiddleware; None when it was not counted.
+        "unread_count": getattr(request.state, "unread_count", None),
         "csrf_token": get_csrf_token(request),
         "messages": [],
     }
