@@ -1,5 +1,6 @@
 from app.routers.applications import router as applications_router
 from app.routers.auth import router as auth_router
+from app.routers.delivery import router as delivery_router
 from app.routers.groups import router as groups_router
 from app.routers.harvest_lists import router as harvest_lists_router
 from app.routers.legal import router as legal_router
@@ -9,6 +10,7 @@ from app.routers.orders import router as orders_router
 __all__ = [
     "applications_router",
     "auth_router",
+    "delivery_router",
     "groups_router",
     "harvest_lists_router",
     "legal_router",

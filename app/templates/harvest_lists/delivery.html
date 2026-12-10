@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Teslim Listesi · {{ app_name }}{% endblock %}
+
+{% block content %}
+  <h1>Teslim listesi</h1>
+
+  {% if error %}
+  <p id="delivery-error" role="alert">{{ error }}</p>
+  {% endif %}
+
+  {# Her ödenmiş sipariş bir satır, sipariş numarası sırasıyla (FR-4.8.3). #}
+  {% if orders %}
+  <ul id="delivery-list">
+    {% for order in orders %}
+      {% include "partials/delivery_row.html" %}
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p id="delivery-empty">{{ empty_message }}</p>
+  {% endif %}
+{% endblock %}

@@ -38,7 +38,8 @@ async def clean_database():
             await connection.execute(
                 text(
                     "TRUNCATE TABLE users, groups, group_pickup_days, memberships, "
-                    "catalog_products, harvest_lists, harvest_list_items, orders, order_items "
+                    "catalog_products, harvest_lists, harvest_list_items, orders, order_items, "
+                    "delivery_codes, notifications "
                     "RESTART IDENTITY CASCADE"
                 )
             )

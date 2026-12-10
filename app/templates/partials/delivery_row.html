@@ -1,0 +1,33 @@
+{# Teslim listesinde bir siparişin satırı. HTMX isteğinde yalnız bu satır döner ve eskisinin yerine geçer (FR-4.8.21).
+   order yoksa (ödenmemiş sipariş) yalnız ileti gösterilir. Teslim kodu burada gösterilmez (FR-4.8.17). #}
+{% set row_id = order.id if order else order_id %}
+<li id="delivery-order-{{ row_id }}">
+  {% if row_error %}
+  <p id="delivery-order-{{ row_id }}-error" role="alert">{{ row_error }}</p>
+  {% endif %}
+
+  {% if order %}
+  <p>Tüketici: <span id="delivery-order-{{ row_id }}-consumer">{{ order.consumer_name }}</span></p>
+  <ul id="delivery-order-{{ row_id }}-items">
+    {% for item in order.lines %}
+      <li>{{ item.name }}: {{ item.quantity }} {{ item.unit }}</li>
+    {% endfor %}
+  </ul>
+  <p>Toplam: <span id="delivery-order-{{ row_id }}-total">{{ order.total_label }}</span></p>
+  <p>Durum: <span id="delivery-order-{{ row_id }}-status">{{ order.status_label }}</span></p>
+
+  {# Düğme yalnız ödendi durumunda (FR-4.8.6). #}
+  {% if order.can_mark_ready %}
+  <form
+    method="post"
+    action="/orders/{{ row_id }}/ready"
+    hx-post="/orders/{{ row_id }}/ready"
+    hx-target="#delivery-order-{{ row_id }}"
+    hx-swap="outerHTML"
+  >
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit">Teslim noktasına bırakıldı</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</li>

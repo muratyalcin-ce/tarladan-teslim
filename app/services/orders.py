@@ -19,6 +19,7 @@ from app.models.harvest_lists import HarvestList
 from app.models.memberships import Membership
 from app.models.order_items import OrderItem
 from app.models.orders import Order
+from app.models.users import User
 from app.permissions import (
     LIST_STATUS_PUBLISHED,
     ROLE_CONSUMER,
@@ -613,6 +614,56 @@ async def list_collection_rows(db: AsyncSession, harvest_list_id: int) -> list[d
             "total_quantity": int(row.total_quantity),
         }
         for row in result.all()
+    ]
+
+
+# Teslim listesi (UC7, FR-4.8.3 – FR-4.8.7) -------------------------------------
+
+
+async def list_delivery_rows(
+    db: AsyncSession,
+    harvest_list_id: int,
+    *,
+    order_id: int | None = None,
+    now: datetime | None = None,
+) -> list[dict]:
+    """Listenin ödenmiş siparişleri, sipariş id sırasıyla; order_id ile yalnız o satır.
+
+    Miktarlar sipariş kalemi kopyalarından, toplam siparişten gelir (FR-4.8.5).
+    Teslim kodu okunmaz (FR-4.8.17).
+    """
+    now = now or _now()
+    query = (
+        select(
+            Order.id,
+            Order.status,
+            Order.total_amount,
+            Order.pickup_deadline,
+            User.display_name,
+        )
+        .join(Membership, Membership.id == Order.consumer_membership_id)
+        .join(User, User.id == Membership.user_id)
+        .where(
+            Order.harvest_list_id == harvest_list_id,
+            Order.status.in_(PAID_ORDER_STATUSES),
+        )
+        .order_by(Order.id)
+    )
+    if order_id is not None:
+        query = query.where(Order.id == order_id)
+    rows = (await db.execute(query)).all()
+    lines = await _order_lines(db, [row.id for row in rows])
+    return [
+        {
+            "id": row.id,
+            "consumer_name": row.display_name,
+            # "items" değil: Jinja'da order.items dict'in .items() metoduna çözülür.
+            "lines": lines[row.id],
+            "total_label": format_price_tr(row.total_amount),
+            "status_label": order_status_label(row.status, row.pickup_deadline, now),
+            "can_mark_ready": row.status == ORDER_STATUS_PAID,
+        }
+        for row in rows
     ]
 
 
