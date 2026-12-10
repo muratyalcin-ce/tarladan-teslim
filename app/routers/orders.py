@@ -1,27 +1,58 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.csrf import validate_csrf
 from app.db import get_session
 from app.errors import CSRF_ERROR_MESSAGE, NO_STORE_HEADERS, UNEXPECTED_ERROR_MESSAGE
-from app.permissions import HarvestListAccess, require_order_consumer
+from app.models.users import User
+from app.permissions import (
+    HarvestListAccess,
+    OrderAccess,
+    require_order_consumer,
+    require_order_owner,
+    require_user,
+)
 from app.services.harvest_lists import format_price_tr
 from app.services.orders import (
+    NO_ORDERS_MESSAGE,
     ORDER_CLOSED_MESSAGE,
     ORDER_NO_QUANTITY_MESSAGE,
+    PAYMENT_SIMULATION_MESSAGE,
+    OrderCancelError,
     OrderForm,
+    cancel_expired_orders,
     compute_total,
     create_order,
+    get_order_status,
+    get_order_summary,
     list_order_items,
+    list_user_orders,
     parse_order_form,
+    pay_order,
+    payment_conflict_message,
     quantity_field,
 )
 from app.templating import render
 
 router = APIRouter()
+
+
+async def run_read_time_cancel(db: AsyncSession, **scope: int) -> None:
+    """Okuma anında iptal (FR-4.6.31); yetki kontrolünden sonra, sayfa verisinden önce çağrılır.
+
+    Veritabanı hatasında işlem geri alınmıştır; istek 500 ile biter. Bağlantı
+    hatası 503 için yukarı çıkar.
+    """
+    try:
+        await cancel_expired_orders(db, **scope)
+    except OrderCancelError:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=UNEXPECTED_ERROR_MESSAGE,
+        ) from None
 
 
 def _render_closed(request: Request, *, status_code: int, error: str) -> HTMLResponse:
@@ -74,6 +105,7 @@ async def order_page(
 ):
     """Order form for an active consumer on a published, open list (FR-4.6.1 – FR-4.6.7)."""
     if access.is_closed:
+        await run_read_time_cancel(db, harvest_list_id=access.list_id)
         return _render_closed(
             request, status_code=status.HTTP_409_CONFLICT, error=ORDER_CLOSED_MESSAGE
         )
@@ -113,6 +145,7 @@ async def order_submit(
         )
 
     if access.is_closed:
+        await run_read_time_cancel(db, harvest_list_id=list_id)
         return _render_closed(
             request, status_code=status.HTTP_409_CONFLICT, error=ORDER_CLOSED_MESSAGE
         )
@@ -169,4 +202,107 @@ async def order_submit(
     return RedirectResponse(
         url=f"/orders/{result.order_id}/payment",
         status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+def _render_payment_message(request: Request, *, status_code: int, error: str) -> HTMLResponse:
+    """Only the message: no order data and no form (FR-4.6.24, UC5 A10)."""
+    return render(
+        request,
+        "orders/payment.html",
+        {"error": error, "order_id": None, "items": [], "total_label": None},
+        status_code=status_code,
+        headers=NO_STORE_HEADERS,
+    )
+
+
+@router.get("/orders/{order_id}/payment", response_class=HTMLResponse)
+async def payment_page(
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_session)],
+    access: Annotated[OrderAccess, Depends(require_order_owner)],
+):
+    """Simulated payment page of the owner's order (FR-4.6.19 – FR-4.6.21, FR-4.6.24).
+
+    Order: dependency (login, 404, 403) → read-time cancel → 409 with the message
+    only → page.
+    """
+    order_id = access.order_id
+    await run_read_time_cancel(db, order_id=order_id)
+
+    order_status = await get_order_status(db, order_id)
+    conflict = payment_conflict_message(order_status or "")
+    if conflict is not None:
+        return _render_payment_message(
+            request, status_code=status.HTTP_409_CONFLICT, error=conflict
+        )
+
+    summary = await get_order_summary(db, order_id)
+    return render(
+        request,
+        "orders/payment.html",
+        {
+            "error": None,
+            "order_id": order_id,
+            "items": summary["items"],
+            "total_label": summary["total_label"],
+            "simulation_message": PAYMENT_SIMULATION_MESSAGE,
+        },
+        headers=NO_STORE_HEADERS,
+    )
+
+
+@router.post("/orders/{order_id}/payment", response_class=HTMLResponse)
+async def payment_submit(
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_session)],
+    access: Annotated[OrderAccess, Depends(require_order_owner)],
+    csrf_token: Annotated[str, Form()] = "",
+):
+    """Mark the order paid; success redirects to /orders (FR-4.6.22 – FR-4.6.25).
+
+    Only csrf_token is read from the form: card data sent with the request is
+    never read, stored or logged (FR-4.6.23). Order after the dependency:
+    CSRF 403 → read-time cancel → 409 → paid → 303 /orders; cancel, 409 and
+    paid run under one row lock in pay_order.
+    """
+    if not validate_csrf(request, csrf_token):
+        return _render_payment_message(
+            request, status_code=status.HTTP_403_FORBIDDEN, error=CSRF_ERROR_MESSAGE
+        )
+
+    result = await pay_order(db, order_id=access.order_id)
+    if result.conflict_message is not None:
+        return _render_payment_message(
+            request, status_code=status.HTTP_409_CONFLICT, error=result.conflict_message
+        )
+    if not result.is_success:
+        return _render_payment_message(
+            request,
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            error=result.error or UNEXPECTED_ERROR_MESSAGE,
+        )
+    return RedirectResponse(url="/orders", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.get("/orders", response_class=HTMLResponse)
+async def my_orders_page(
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_session)],
+    current_user: Annotated[User, Depends(require_user)],
+):
+    """Siparişlerim: the user's own orders in every group (FR-4.6.26 – FR-4.6.30).
+
+    A user without orders gets 200 and the empty message, never 403.
+    """
+    user_id = current_user.id
+    await run_read_time_cancel(db, consumer_user_id=user_id)
+    return render(
+        request,
+        "orders/list.html",
+        {
+            "orders": await list_user_orders(db, user_id=user_id),
+            "empty_message": NO_ORDERS_MESSAGE,
+        },
+        headers=NO_STORE_HEADERS,
     )

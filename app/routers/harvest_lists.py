@@ -18,6 +18,7 @@ from app.models.memberships import Membership
 from app.permissions import (
     ROLE_CONSUMER,
     ROLE_MANAGER,
+    ROLE_PRODUCER,
     HarvestListAccess,
     can_view_harvest_list,
     require_active_member,
@@ -26,6 +27,7 @@ from app.permissions import (
     require_harvest_list_owner,
     require_harvest_list_viewer,
 )
+from app.routers.orders import run_read_time_cancel
 from app.services import harvest_lists as harvest_service
 from app.services.harvest_lists import (
     NO_HARVEST_LISTS_MESSAGE,
@@ -134,6 +136,7 @@ async def _render_detail_page(
         {
             **context,
             "list_id": list_id,
+            "group_id": header["group_id"],
             "can_order": can_order,
             "producer_name": header["producer_name"],
             "status_label": get_status_label(
@@ -256,6 +259,8 @@ async def group_harvest_lists_page(
     group_id = membership.group_id
     membership_id = membership.id
     role = membership.role
+    # Read-time cancel before the list data is read (FR-4.6.31).
+    await run_read_time_cancel(db, group_id=group_id)
     now = harvest_service.utc_now()
     ordered_ids = await list_ordered_list_ids(db, membership_id) if role == ROLE_CONSUMER else set()
     rows = [
@@ -281,6 +286,8 @@ async def group_harvest_lists_page(
         "harvest_lists/list.html",
         {
             "group_id": group_id,
+            # Same rule as /groups/{group_id}/harvest-lists/new (require_active_producer).
+            "can_create": role == ROLE_PRODUCER,
             "harvest_lists": rows,
             "empty_message": NO_HARVEST_LISTS_MESSAGE,
         },
@@ -299,6 +306,9 @@ async def harvest_list_detail_page(
     Edit forms only for the owner on a draft; "Kaldır" only for the manager on a
     published, open list; everyone else sees it read-only.
     """
+    if access.is_closed:
+        # Read-time cancel before the remaining quantities are read (FR-4.6.31).
+        await run_read_time_cancel(db, harvest_list_id=access.list_id)
     return await _render_detail_page(
         request,
         db,

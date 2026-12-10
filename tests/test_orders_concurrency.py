@@ -1,4 +1,5 @@
-"""UC5 Ön Sipariş Ver: eşzamanlı siparişlerde stok tutarlılığı (FR-4.6.13).
+"""UC5 Ön Sipariş Ver: eşzamanlı sipariş, ödeme ve okuma anında iptal (FR-4.6.13,
+FR-4.6.22, FR-4.6.24, FR-4.6.31).
 
 Kararlılık: iki istek de servisteki kilit fonksiyonundan (_lock_items) hemen önce
 bir asyncio.Barrier'da buluşur. Böylece ikisi de bütün ön kontrolleri geçmiş olarak
@@ -19,9 +20,18 @@ from httpx import ASGITransport, AsyncClient
 from app.main import app
 from app.services import harvest_lists as harvest_service
 from app.services import orders as orders_service
+from tests.order_helpers import (
+    ALREADY_PAID,
+    CANCELLED,
+    element_text,
+    latest_order_id,
+    order_state,
+    post_payment,
+)
 from tests.test_orders_create import (
     EGG,
     FIXED_NOW,
+    OPEN_DEADLINE,
     TOMATO,
     _csrf,
     _element_text,
@@ -128,3 +138,97 @@ async def test_concurrent_multi_item_orders_no_deadlock(db_session, fixed_now, l
     assert await _remaining(db_session, egg_id) == 1
     assert await _order_count(db_session) == 2
     assert await _order_item_count(db_session) == 4
+
+
+@pytest.fixture
+def order_lock_barrier(monkeypatch):
+    """Ödeme (sipariş kilidi) ve okuma anında iptal (süresi geçmiş sipariş kilidi)
+    isteklerini kilit sorgusundan hemen önce buluşturan bariyer."""
+    barrier = asyncio.Barrier(2)
+    original_lock_order = orders_service._lock_order
+    original_lock_expired = orders_service._lock_expired_orders
+
+    async def _wait_then_lock_order(db, *args, **kwargs):
+        await barrier.wait()
+        return await original_lock_order(db, *args, **kwargs)
+
+    async def _wait_then_lock_expired(db, *args, **kwargs):
+        await barrier.wait()
+        return await original_lock_expired(db, *args, **kwargs)
+
+    monkeypatch.setattr(orders_service, "_lock_order", _wait_then_lock_order)
+    monkeypatch.setattr(orders_service, "_lock_expired_orders", _wait_then_lock_expired)
+    return barrier
+
+
+async def _pending_order(db_session, client, data) -> tuple[int, int]:
+    """Açık listede 3 birimlik ödeme bekleyen sipariş (kalan 10 → 7); (item_id, order_id)."""
+    list_id, (item_id,) = await _setup_list(db_session, data)
+    csrf = await _csrf(client)
+    response = await _post_order(client, list_id, csrf=csrf, quantities={item_id: "3"})
+    assert response.status_code == 303
+    return item_id, await latest_order_id(db_session)
+
+
+async def test_concurrent_payments_one_wins(db_session, fixed_now, order_lock_barrier):
+    """FR-4.6.22, FR-4.6.24: aynı siparişe iki eşzamanlı ödeme → biri 303, öteki 409."""
+    data = await _setup_group(db_session)
+
+    async with _new_client() as first, _new_client() as second:
+        await _login(first, email=data["emails"]["consumer"])
+        await _login(second, email=data["emails"]["consumer"])
+        _, order_id = await _pending_order(db_session, first, data)
+
+        responses = await _run_together(
+            post_payment(first, order_id, csrf=await _csrf(first)),
+            post_payment(second, order_id, csrf=await _csrf(second)),
+        )
+
+    assert sorted(response.status_code for response in responses) == [303, 409]
+    loser = next(response for response in responses if response.status_code == 409)
+    assert element_text(loser.text, "payment-error") == ALREADY_PAID
+    assert await order_state(db_session, order_id) == ("paid", "paid")
+
+
+async def test_payment_and_read_cancel_race(db_session, fixed_now, monkeypatch, order_lock_barrier):
+    """FR-4.6.31, FR-4.6.24: kapanmış listede ödeme ile okuma anında iptal yarışı →
+    sipariş iptal edilir, ödeme 409 "iptal edildi", stok bir kez geri yazılır."""
+    data = await _setup_group(db_session)
+
+    async with _new_client() as payer, _new_client() as reader:
+        await _login(payer, email=data["emails"]["consumer"])
+        await _login(reader, email=data["emails"]["consumer"])
+        item_id, order_id = await _pending_order(db_session, payer, data)
+        payer_csrf = await _csrf(payer)
+        monkeypatch.setattr(harvest_service, "utc_now", lambda: OPEN_DEADLINE)
+
+        payment, read = await _run_together(
+            post_payment(payer, order_id, csrf=payer_csrf),
+            reader.get("/orders"),
+        )
+
+    assert payment.status_code == 409
+    assert element_text(payment.text, "payment-error") == CANCELLED
+    assert read.status_code == 200
+    assert await order_state(db_session, order_id) == ("cancelled", "unpaid")
+    assert await _remaining(db_session, item_id) == 10
+
+
+async def test_concurrent_reads_restore_stock_once(
+    db_session, fixed_now, monkeypatch, order_lock_barrier
+):
+    """FR-4.6.31, FR-4.6.32: iki istek aynı anda okuma anında iptali tetikler →
+    sipariş iptal edilir, kalan miktar yalnız bir kez geri yazılır, kilitlenme olmaz."""
+    data = await _setup_group(db_session)
+
+    async with _new_client() as first, _new_client() as second:
+        await _login(first, email=data["emails"]["consumer"])
+        await _login(second, email=data["emails"]["consumer"])
+        item_id, order_id = await _pending_order(db_session, first, data)
+        monkeypatch.setattr(harvest_service, "utc_now", lambda: OPEN_DEADLINE)
+
+        responses = await _run_together(first.get("/orders"), second.get("/orders"))
+
+    assert [response.status_code for response in responses] == [200, 200]
+    assert await order_state(db_session, order_id) == ("cancelled", "unpaid")
+    assert await _remaining(db_session, item_id) == 10
