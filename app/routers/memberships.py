@@ -10,6 +10,7 @@ from app.errors import CSRF_ERROR_MESSAGE, NO_STORE_HEADERS, UNEXPECTED_ERROR_ME
 from app.models.groups import Group
 from app.models.users import User
 from app.permissions import STATUS_ACTIVE, require_user
+from app.security import resolve_next_url
 from app.services.memberships import (
     INVALID_INVITE_MESSAGE,
     JOIN_ROLE_OPTIONS,
@@ -63,7 +64,7 @@ async def join_group_page(
             "groups/join.html",
             {
                 **_group_context(group),
-                "next_url": f"/join/{group.invite_code}",
+                "next_url": resolve_next_url(f"/join/{group.invite_code}"),
             },
             headers=NO_STORE_HEADERS,
         )
