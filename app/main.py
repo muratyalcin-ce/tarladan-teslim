@@ -20,6 +20,7 @@ from app.routers import (
     memberships_router,
     notifications_router,
     orders_router,
+    pickup_router,
 )
 from app.session import configure_session_middleware
 from app.templating import render
@@ -49,6 +50,7 @@ app.include_router(harvest_lists_router)
 app.include_router(orders_router)
 app.include_router(delivery_router)
 app.include_router(notifications_router)
+app.include_router(pickup_router)
 
 
 @app.get("/", response_class=HTMLResponse)

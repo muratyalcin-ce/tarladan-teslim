@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Teslim Noktası · {{ app_name }}{% endblock %}
+
+{% block content %}
+  <h1>Teslim noktası</h1>
+
+  {# Yalnız kod alanı; girilen kod yanıtta geri basılmaz (FR-4.9.2, FR-4.9.3).
+     hx-disabled-elt istek sürerken düğmeyi kapatır: çift tıklama ikinci (hatalı) deneme üretmez. #}
+  <form
+    method="post"
+    action="/pickup/verify"
+    hx-post="/pickup/verify"
+    hx-target="#pickup-result"
+    hx-swap="outerHTML"
+    hx-disabled-elt="find button"
+  >
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="code">Teslim kodu</label>
+    <input id="code" name="code" type="text" inputmode="numeric" autocomplete="off" required>
+    <button type="submit">Kodu doğrula</button>
+  </form>
+
+  {# Canlı alan sayfada kalır, içindeki sonuç değişir; ekran okuyucu değişikliği böyle duyurur. #}
+  <div aria-live="polite">
+    {% include "partials/pickup_result.html" %}
+  </div>
+{% endblock %}

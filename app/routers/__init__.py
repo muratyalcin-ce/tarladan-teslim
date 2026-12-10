@@ -7,6 +7,7 @@ from app.routers.legal import router as legal_router
 from app.routers.memberships import router as memberships_router
 from app.routers.notifications import router as notifications_router
 from app.routers.orders import router as orders_router
+from app.routers.pickup import router as pickup_router
 
 __all__ = [
     "applications_router",
@@ -18,4 +19,5 @@ __all__ = [
     "memberships_router",
     "notifications_router",
     "orders_router",
+    "pickup_router",
 ]
