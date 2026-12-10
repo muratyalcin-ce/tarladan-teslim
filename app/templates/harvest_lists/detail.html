@@ -30,6 +30,11 @@
     <p><a id="order-link" href="/harvest-lists/{{ list_id }}/order">Sipariş ver</a></p>
     {% endif %}
 
+    {# Toplama listesi bağlantısı yalnız listenin sahibi Üreticiye (FR-4.7.1). #}
+    {% if can_view_collection %}
+    <p><a id="collection-link" href="/harvest-lists/{{ list_id }}/collection">Toplama listesi</a></p>
+    {% endif %}
+
     {# Düzenleme formları yalnız liste sahibine ve liste taslakken gösterilir (FR-4.5.22). #}
     {% if can_edit %}
     <form class="auth-form" method="post" action="/harvest-lists/{{ list_id }}/deadline">

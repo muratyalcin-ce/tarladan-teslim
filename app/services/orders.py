@@ -47,6 +47,13 @@ ORDER_STATUS_LABELS: dict[str, str] = {
 }
 ORDER_STATUS_LABEL_NOT_PICKED_UP = "Alınmadı"
 
+# Ödenmiş sipariş (UC6): ödendi, teslimata hazır, teslim edildi. "Alınmadı" ayrı bir
+# durum değildir; ready_for_pickup olarak kalır ve okunurken etiketlenir, yani buradadır.
+PAID_ORDER_STATUSES = (ORDER_STATUS_PAID, ORDER_STATUS_READY_FOR_PICKUP, ORDER_STATUS_PICKED_UP)
+NO_PAID_ORDERS_MESSAGE = "Bu listede ödenmiş sipariş yok."
+# PostgreSQL ICU Türkçe sıralaması (Ç, Ğ, İ, Ö, Ş, Ü doğru yerde); yalnız sorguda verilir.
+TURKISH_COLLATION = "tr-TR-x-icu"
+
 ALREADY_PAID_MESSAGE = "Bu siparişin ödemesi zaten yapıldı."
 ORDER_CANCELLED_MESSAGE = "Bu sipariş iptal edildi."
 NO_ORDERS_MESSAGE = "Henüz siparişiniz yok."
@@ -567,6 +574,46 @@ async def get_order_summary(db: AsyncSession, order_id: int) -> dict:
     total = await db.scalar(select(Order.total_amount).where(Order.id == order_id))
     lines = await _order_lines(db, [order_id])
     return {"items": lines[order_id], "total_label": format_price_tr(total)}
+
+
+# Toplama listesi (UC6, FR-4.7.3 – FR-4.7.11) -----------------------------------
+
+
+async def list_collection_rows(db: AsyncSession, harvest_list_id: int) -> list[dict]:
+    """Ödenmiş siparişlerin kalemlerini hasat listesi kalemine göre toplar; tek sorgu.
+
+    Ad ve birim, detay sayfasıyla aynı kaynaktan (katalog adı + kalem birimi) gelir;
+    bir kalem tek satırdır. INNER JOIN: ödenmiş siparişi olmayan kalem gelmez
+    (FR-4.7.6). Her istekte yeniden hesaplanır, sonuç saklanmaz (FR-4.7.9).
+    Sıralama: Türkçe ada göre, eşitlikte kalem id (FR-4.7.11).
+    """
+    result = await db.execute(
+        select(
+            HarvestListItem.id,
+            CatalogProduct.name,
+            HarvestListItem.unit,
+            func.sum(OrderItem.quantity).label("total_quantity"),
+        )
+        .join(OrderItem, OrderItem.harvest_list_item_id == HarvestListItem.id)
+        .join(Order, Order.id == OrderItem.order_id)
+        .join(CatalogProduct, CatalogProduct.id == HarvestListItem.product_id)
+        .where(
+            HarvestListItem.harvest_list_id == harvest_list_id,
+            Order.harvest_list_id == harvest_list_id,
+            Order.status.in_(PAID_ORDER_STATUSES),
+        )
+        .group_by(HarvestListItem.id, CatalogProduct.name, HarvestListItem.unit)
+        .order_by(CatalogProduct.name.collate(TURKISH_COLLATION), HarvestListItem.id)
+    )
+    return [
+        {
+            "id": row.id,
+            "name": row.name,
+            "unit": row.unit,
+            "total_quantity": int(row.total_quantity),
+        }
+        for row in result.all()
+    ]
 
 
 # Siparişlerim (FR-4.6.26 – FR-4.6.30) ------------------------------------------
