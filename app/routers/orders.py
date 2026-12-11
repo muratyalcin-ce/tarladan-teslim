@@ -16,6 +16,7 @@ from app.permissions import (
     require_user,
 )
 from app.services.harvest_lists import format_price_tr
+from app.services.notifications import clear_expired_codes
 from app.services.orders import (
     NO_ORDERS_MESSAGE,
     ORDER_CLOSED_MESSAGE,
@@ -297,6 +298,8 @@ async def my_orders_page(
     """
     user_id = current_user.id
     await run_read_time_cancel(db, consumer_user_id=user_id)
+    # Expired delivery codes are cleared on this read too (FR-4.9.20).
+    await clear_expired_codes(db, user_id=user_id)
     return render(
         request,
         "orders/list.html",
