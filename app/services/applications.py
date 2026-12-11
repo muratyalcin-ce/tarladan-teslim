@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.errors import NOT_FOUND_MESSAGE, UNEXPECTED_ERROR_MESSAGE, is_db_connection_error
 from app.models.groups import Group
@@ -158,7 +159,9 @@ async def decide_producer_application(
 
     target_status = STATUS_ACTIVE if approve else STATUS_REJECTED
     membership.status = target_status
-    membership.updated_at = datetime.now(UTC)
+    # FR-4.4.3: updated_at is the application time, so a decision must not move it. Marking
+    # it as modified writes the old value back and keeps the column's onupdate from firing.
+    flag_modified(membership, "updated_at")
 
     try:
         await db.commit()
