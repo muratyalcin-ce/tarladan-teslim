@@ -996,6 +996,125 @@ async def test_decide_twice_end_to_end_returns_409(
     assert (await _reload_membership(db_session, application.id)).status == STATUS_ACTIVE
 
 
+@pytest.mark.parametrize(
+    ("action", "expected_status"),
+    [("approve", STATUS_ACTIVE), ("reject", STATUS_REJECTED)],
+)
+async def test_decision_keeps_application_time(
+    async_client,
+    db_session,
+    action: str,
+    expected_status: str,
+):
+    """FR-4.4.3: a decision changes the status but not the stored application time."""
+    password = "GucluParola123!"
+    manager = await create_user(db_session, email="yonetici@example.com", password=password)
+    applicant = await create_user(db_session, email="uretici@example.com")
+    group = await create_group(db_session, creator=manager)
+    await create_membership(
+        db_session,
+        user=manager,
+        group=group,
+        role=ROLE_MANAGER,
+        status=STATUS_ACTIVE,
+    )
+    application = await create_membership(
+        db_session,
+        user=applicant,
+        group=group,
+        role=ROLE_PRODUCER,
+        status=STATUS_PENDING,
+    )
+    applied_at = datetime(2026, 1, 1, 9, 0, tzinfo=UTC)
+    application.updated_at = applied_at
+    await db_session.commit()
+
+    await _login(async_client, email=manager.email, password=password)
+    response = await async_client.post(
+        f"/groups/{group.id}/applications/{application.id}/{action}",
+        data={"csrf_token": await _get_session_csrf(async_client)},
+        headers={"HX-Request": "true"},
+    )
+
+    assert response.status_code == 200
+    reloaded = await _reload_membership(db_session, application.id)
+    assert reloaded.status == expected_status
+    assert reloaded.updated_at == applied_at
+
+
+@pytest.mark.parametrize("second_action", ["approve", "reject"])
+async def test_htmx_conflict_row_shows_application_time(
+    async_client,
+    db_session,
+    second_action: str,
+):
+    """FR-4.4.3/7/10: the 409 row shows the application time, not the decision time."""
+    password = "GucluParola123!"
+    manager = await create_user(db_session, email="yonetici@example.com", password=password)
+    applicant = await create_user(
+        db_session,
+        email="uretici@example.com",
+        display_name="Fatma Üretici",
+    )
+    group = await create_group(db_session, creator=manager)
+    await create_membership(
+        db_session,
+        user=manager,
+        group=group,
+        role=ROLE_MANAGER,
+        status=STATUS_ACTIVE,
+    )
+    application = await create_membership(
+        db_session,
+        user=applicant,
+        group=group,
+        role=ROLE_PRODUCER,
+        status=STATUS_PENDING,
+    )
+    # 01.01.2026 12:00 in UTC+03:00 (K-034).
+    applied_at = datetime(2026, 1, 1, 9, 0, tzinfo=UTC)
+    application.updated_at = applied_at
+    await db_session.commit()
+
+    await _login(async_client, email=manager.email, password=password)
+    csrf = await _get_session_csrf(async_client)
+    base_path = f"/groups/{group.id}/applications/{application.id}"
+    headers = {"HX-Request": "true"}
+
+    success = await async_client.post(
+        f"{base_path}/approve",
+        data={"csrf_token": csrf},
+        headers=headers,
+    )
+    conflict = await async_client.post(
+        f"{base_path}/{second_action}",
+        data={"csrf_token": csrf},
+        headers=headers,
+    )
+
+    assert success.status_code == 200
+    assert conflict.status_code == 409
+
+    # The response is only the updated row.
+    row = conflict.text.strip()
+    assert row.startswith("<li")
+    assert row.endswith("</li>")
+    assert row.count("<li") == 1
+    assert f'id="application-{application.id}"' in row
+    assert "Fatma Üretici" in row
+    assert "uretici@example.com" in row
+    assert ALREADY_APPROVED_MESSAGE in row
+
+    # The application time is the only timestamp in both rows, so the decision time is absent.
+    timestamp_pattern = r"\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}"
+    assert re.findall(timestamp_pattern, success.text) == ["01.01.2026 12:00"]
+    assert re.findall(timestamp_pattern, row) == ["01.01.2026 12:00"]
+
+    reloaded = await _reload_membership(db_session, application.id)
+    assert reloaded.status == STATUS_ACTIVE
+    assert reloaded.updated_at == applied_at
+
+
 async def test_active_membership_reflects_application_decision(async_client, db_session):
     """FR-4.4.12/13: approved producer has an active membership; pending/rejected do not."""
     password = "GucluParola123!"
