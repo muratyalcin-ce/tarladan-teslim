@@ -27,6 +27,7 @@
 
     {% if is_manager %}
       <p><a href="/groups/{{ group_id }}/settings">Grup ayarları</a></p>
+      <p><a id="uncollected-link" href="/groups/{{ group_id }}/uncollected">Alınmadı siparişler</a></p>
     {% endif %}
   </div>
 {% endblock %}

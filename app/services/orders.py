@@ -4,13 +4,14 @@ import logging
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.errors import UNEXPECTED_ERROR_MESSAGE, is_db_connection_error
 from app.models.catalog_products import CatalogProduct
@@ -26,7 +27,8 @@ from app.permissions import (
     STATUS_ACTIVE,
     is_harvest_list_closed,
 )
-from app.services.harvest_lists import format_price_tr
+from app.services.applications import format_datetime_tr
+from app.services.harvest_lists import format_order_deadline, format_price_tr
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +54,12 @@ ORDER_STATUS_LABEL_NOT_PICKED_UP = "Alınmadı"
 # durum değildir; ready_for_pickup olarak kalır ve okunurken etiketlenir, yani buradadır.
 PAID_ORDER_STATUSES = (ORDER_STATUS_PAID, ORDER_STATUS_READY_FOR_PICKUP, ORDER_STATUS_PICKED_UP)
 NO_PAID_ORDERS_MESSAGE = "Bu listede ödenmiş sipariş yok."
+NO_UNCOLLECTED_ORDERS_MESSAGE = "Alınmadı durumunda sipariş yok."
+
+# Bitişe bu kadar ya da daha az kalınca hatırlatma gösterilir (FR-4.9.23).
+PICKUP_REMINDER_WINDOW = timedelta(hours=24)
+PICKUP_REMINDER_MESSAGE = "Hatırlatma: alma süresi {deadline} tarihinde bitiyor."
+
 # PostgreSQL ICU Türkçe sıralaması (Ç, Ğ, İ, Ö, Ş, Ü doğru yerde); yalnız sorguda verilir.
 TURKISH_COLLATION = "tr-TR-x-icu"
 
@@ -667,6 +675,80 @@ async def list_delivery_rows(
     ]
 
 
+# Alma süresi (UC8, FR-4.9.20 – FR-4.9.28) --------------------------------------
+
+
+def is_pickup_expired(status: str, pickup_deadline: datetime | None, now: datetime) -> bool:
+    """Teslimata hazır siparişin alma süresi doldu mu? Bitiş anı dolmuş sayılır (FR-4.10.17)."""
+    return (
+        status == ORDER_STATUS_READY_FOR_PICKUP
+        and pickup_deadline is not None
+        and pickup_deadline <= now
+    )
+
+
+def pickup_expired_filters(now: datetime) -> tuple:
+    """is_pickup_expired kuralının sorgu koşulları; ikisi birlikte değişir."""
+    return (Order.status == ORDER_STATUS_READY_FOR_PICKUP, Order.pickup_deadline <= now)
+
+
+def pickup_reminder_label(
+    status: str, pickup_deadline: datetime | None, now: datetime
+) -> str | None:
+    """Bitişe 24 saat ve daha az kalmış teslimata hazır siparişin hatırlatması (FR-4.9.23).
+
+    Saklanmaz, okunurken hesaplanır (FR-4.9.22, K-009).
+    """
+    if status != ORDER_STATUS_READY_FOR_PICKUP or pickup_deadline is None:
+        return None
+    if not timedelta(0) < pickup_deadline - now <= PICKUP_REMINDER_WINDOW:
+        return None
+    return PICKUP_REMINDER_MESSAGE.format(deadline=format_datetime_tr(pickup_deadline))
+
+
+async def list_uncollected_orders(
+    db: AsyncSession, group_id: int, *, now: datetime | None = None
+) -> list[dict]:
+    """Grubun "Alınmadı" siparişleri; bitiş zamanı artan, eşitlikte sipariş id (FR-4.9.25).
+
+    Hasat listesinin adı yoktur; grubun listeler sayfasındaki gibi Üretici ve son
+    sipariş zamanıyla tanıtılır (FR-4.9.26). Teslim kodu okunmaz (FR-4.8.17).
+    """
+    consumer_membership = aliased(Membership)
+    consumer = aliased(User)
+    producer_membership = aliased(Membership)
+    producer = aliased(User)
+    result = await db.execute(
+        select(
+            Order.id,
+            Order.pickup_deadline,
+            HarvestList.order_deadline,
+            consumer.display_name.label("consumer_name"),
+            producer.display_name.label("producer_name"),
+        )
+        .select_from(Order)
+        .join(HarvestList, HarvestList.id == Order.harvest_list_id)
+        .join(consumer_membership, consumer_membership.id == Order.consumer_membership_id)
+        .join(consumer, consumer.id == consumer_membership.user_id)
+        .join(producer_membership, producer_membership.id == HarvestList.producer_membership_id)
+        .join(producer, producer.id == producer_membership.user_id)
+        .where(HarvestList.group_id == group_id, *pickup_expired_filters(now or _now()))
+        .order_by(Order.pickup_deadline, Order.id)
+    )
+    return [
+        {
+            "id": row.id,
+            "consumer_name": row.consumer_name,
+            "list_label": (
+                f"{row.producer_name} · "
+                f"Son sipariş zamanı: {format_order_deadline(row.order_deadline)}"
+            ),
+            "deadline_label": format_datetime_tr(row.pickup_deadline),
+        }
+        for row in result.all()
+    ]
+
+
 # Siparişlerim (FR-4.6.26 – FR-4.6.30) ------------------------------------------
 
 
@@ -675,11 +757,7 @@ def order_status_label(status: str, pickup_deadline: datetime | None, now: datet
 
     Teslimata hazır bir siparişin alma süresi sınır anında dolmuş sayılır.
     """
-    if (
-        status == ORDER_STATUS_READY_FOR_PICKUP
-        and pickup_deadline is not None
-        and pickup_deadline <= now
-    ):
+    if is_pickup_expired(status, pickup_deadline, now):
         return ORDER_STATUS_LABEL_NOT_PICKED_UP
     return ORDER_STATUS_LABELS.get(status, status)
 
@@ -713,6 +791,7 @@ async def list_user_orders(
             "lines": lines[row.id],
             "total_label": format_price_tr(row.total_amount),
             "status_label": order_status_label(row.status, row.pickup_deadline, now),
+            "reminder_label": pickup_reminder_label(row.status, row.pickup_deadline, now),
             "can_pay": row.status == ORDER_STATUS_PENDING_PAYMENT,
         }
         for row in rows

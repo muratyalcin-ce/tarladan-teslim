@@ -19,6 +19,10 @@
           {% if notification.deadline_label %}
             <p>Alma süresinin bitişi: <span id="notification-{{ notification.id }}-deadline">{{ notification.deadline_label }}</span></p>
           {% endif %}
+          {# Alma süresinin bitişine 24 saat ve daha az kaldıysa (FR-4.9.23). #}
+          {% if notification.reminder_label %}
+            <p id="notification-{{ notification.id }}-reminder">{{ notification.reminder_label }}</p>
+          {% endif %}
           <p>Durum: <span id="notification-{{ notification.id }}-status">{{ "Okundu" if notification.is_read else "Okunmadı" }}</span></p>
           {% if not notification.is_read %}
             <form method="post" action="/notifications/{{ notification.id }}/read">

@@ -30,6 +30,7 @@ from app.services.groups import (
     parse_preserved_pickup_days,
     update_group_settings,
 )
+from app.services.orders import NO_UNCOLLECTED_ORDERS_MESSAGE, list_uncollected_orders
 from app.session import get_current_user
 from app.templating import render
 
@@ -172,6 +173,29 @@ async def group_detail_page(
             "is_manager": is_manager,
             "role_label": get_role_label(membership.role),
             "invite_url": invite_url,
+        },
+        headers=NO_STORE_HEADERS,
+    )
+
+
+@router.get("/groups/{group_id}/uncollected", response_class=HTMLResponse)
+async def uncollected_orders_page(
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_session)],
+    membership: Annotated[Membership, Depends(require_group_manager)],
+):
+    """The group's "Alınmadı" orders, only for its manager (FR-4.9.25 – FR-4.9.28).
+
+    Computed on every request; delivery codes are never read here (FR-4.8.17).
+    """
+    group_id = membership.group_id
+    return render(
+        request,
+        "groups/uncollected.html",
+        {
+            "group_id": group_id,
+            "orders": await list_uncollected_orders(db, group_id),
+            "empty_message": NO_UNCOLLECTED_ORDERS_MESSAGE,
         },
         headers=NO_STORE_HEADERS,
     )

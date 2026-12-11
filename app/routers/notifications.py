@@ -11,6 +11,7 @@ from app.models.users import User
 from app.permissions import require_notification_owner, require_user
 from app.services.notifications import (
     NO_NOTIFICATIONS_MESSAGE,
+    clear_expired_codes,
     list_user_notifications,
     mark_read,
 )
@@ -29,11 +30,14 @@ async def notifications_page(
 
     The page carries delivery codes, so it must not be cached (NFR-5.2.2).
     """
+    user_id = current_user.id
+    # Read-time write after the permission check, before the page data (FR-4.9.20).
+    await clear_expired_codes(db, user_id=user_id)
     return render(
         request,
         "notifications/index.html",
         {
-            "notifications": await list_user_notifications(db, user_id=current_user.id),
+            "notifications": await list_user_notifications(db, user_id=user_id),
             "empty_message": NO_NOTIFICATIONS_MESSAGE,
         },
         headers=NO_STORE_HEADERS,
