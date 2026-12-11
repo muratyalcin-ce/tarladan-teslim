@@ -50,35 +50,35 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 ## Faz 2 - Haftalık sipariş döngüsü: UC4-UC5 (H11-H12)
 - [x] [DB/Test] Ürün kataloğu (önceden tanımlı ürün ve birimler) + örnek veri
 - [x] [DB/Test] Modeller: Hasat listesi, liste kalemi (ürün, birim, fiyat, miktar), Sipariş, sipariş kalemi, ödeme durumu
-- [ ] [BE] UC4 Hasat Listesi Aç: katalogdan seçim, birim ve fiyat zorunlu, üretici son sipariş tarihini girer (K-007)
-- [ ] [BE] Üretici yetki fonksiyonu (require_active_producer benzeri, FR-4.5.1) + FR-4.4.12/13 hasat listesi sayfası testi — UC4 ile
-- [ ] [BE] Son sipariş tarihi geçince yeni sipariş kapanı ve; liste yalnızca sipariş verenlere görünür (K-007)
-- [ ] [BE] İçerik denetimi: telefon, IBAN, bağlantı içeren metinleri engelleme + birim testleri (grup adı ve teslim noktası dahil, UC1 A2)
+- [x] [BE] UC4 Hasat Listesi Aç: katalogdan seçim, birim ve fiyat zorunlu, üretici son sipariş tarihini girer (K-007)
+- [x] [BE] Üretici yetki fonksiyonu (require_active_producer benzeri, FR-4.5.1) + FR-4.4.12/13 hasat listesi sayfası testi — UC4 ile
+- [x] [BE] Son sipariş tarihi geçince yeni sipariş kapanı ve; liste yalnızca sipariş verenlere görünür (K-007)
+- [x] [BE] İçerik denetimi: telefon, IBAN, bağlantı içeren metinleri engelleme + birim testleri (grup adı ve teslim noktası dahil, UC1 A2)
 - [ ] [FE] UC4 Hasat listesi oluşturma ekranı (HTMX ile kalem ekleme/silme)
-- [ ] [BE] UC5 Ön Sipariş Ver: miktar kalan stoğu aşamaz, stok düşümü işlem bütünlüğüyle
+- [x] [BE] UC5 Ön Sipariş Ver: miktar kalan stoğu aşamaz, stok düşümü işlem bütünlüğüyle
 - [ ] [FE] UC5 Hasat listesini görüntüleme ve sipariş ekranı
 - [ ] [FE] Sipariş öncesi "cayma hakkı yoktur" bilgisi + onay kutusu
-- [ ] [BE] Simüle ödeme adımı (yalnızca ödeme durumu kaydı)
+- [x] [BE] Simüle ödeme adımı (yalnızca ödeme durumu kaydı)
 - [ ] [FE] Simüle ödeme ekranı: "Bu bir simülasyondur", kart alanı yok
 - [ ] [FE] "Siparişlerim" ekranı: sipariş durumları
-- [ ] [BE] Hasat listesi yayınlama (taslak/yayında durumu)
-- [ ] [BE] Grup Yöneticisi hasat listesi kalemini kaldırır
-- [ ] [BE] Ödenmemiş siparişi iptal et ve stoğu geri yaz
+- [x] [BE] Hasat listesi yayınlama (taslak/yayında durumu)
+- [x] [BE] Grup Yöneticisi hasat listesi kalemini kaldırır
+- [x] [BE] Ödenmemiş siparişi iptal et ve stoğu geri yaz
 - [ ] [DB/Test] Eşzamanlı sipariş ve stok testi; UC4-UC5 kabul testleri
 
 ## Faz 3 - Toplama ve teslim: UC6-UC8 (H12-H13)
-- [ ] [BE] UC6 Toplama Listesi: siparişlerden ürün bazında toplam miktar
+- [x] [BE] UC6 Toplama Listesi: siparişlerden ürün bazında toplam miktar
 - [ ] [FE] UC6 Toplama listesi ekranı (telefonda okunur)
-- [ ] [BE] UC7 Teslim Listesi: sipariş bazında liste, "teslim noktasına bırakıldı" işareti, teslim kodu üretimi
+- [x] [BE] UC7 Teslim Listesi: sipariş bazında liste, "teslim noktasına bırakıldı" işareti, teslim kodu üretimi
 - [ ] [FE] UC7 Teslim listesi ekranı
-- [ ] [BE] Uygulama içi bildirimler: ürün teslim noktasında + kod gösterimi
+- [x] [BE] Uygulama içi bildirimler: ürün teslim noktasında + kod gösterimi
 - [ ] [FE] Bildirim alanı (menüde sayaç ve liste)
-- [ ] [BE] UC8 Teslimi İşaretle: kod doğrulama, tek kullanım, süre kontrolü, hatalı deneme sınırı
+- [x] [BE] UC8 Teslimi İşaretle: kod doğrulama, tek kullanım, süre kontrolü, hatalı deneme sınırı
 - [ ] [FE] Teslim noktası ekranı: kod girişi + simüle "bölme açıldı" mesajı (bölme numarası gösterilmez)
-- [ ] [BE] Alma süresi kuralları: bitimden 1 gün önce hatırlatma, süre dolunca "Alınmadı", kontrol sayfa açılışında yapılır (K-009)
+- [x] [BE] Alma süresi kuralları: bitimden 1 gün önce hatırlatma, süre dolunca "Alınmadı", kontrol sayfa açılışında yapılır (K-009)
 - [ ] [FE] Üretici ve yönetici için "Alınmadı" siparişler görünümü
 - [ ] [DB/Test] Teslim kodu ve alma süresi testleri, liste miktarı = sipariş toplamı testi, UC6-UC8 kabul testleri
-- [ ] [TEST] FR-4.2.24: hazır işaretlemeden önce/sonra alma süresi testi (sipariş modeli gelince)
+- [x] [TEST] FR-4.2.24: hazır işaretlemeden önce/sonra alma süresi testi (sipariş modeli gelince)
 
 ## Faz 4 - Kalite, dağıtım, pilot (H13-H15)
 - [ ] [FE] Uygulama içi kullanım kılavuzu (üretici, tüketici, yönetici)
