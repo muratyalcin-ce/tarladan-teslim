@@ -64,7 +64,8 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 - [x] [BE] Hasat listesi yayınlama (taslak/yayında durumu)
 - [x] [BE] Grup Yöneticisi hasat listesi kalemini kaldırır
 - [x] [BE] Ödenmemiş siparişi iptal et ve stoğu geri yaz
-- [ ] [DB/Test] Eşzamanlı sipariş ve stok testi; UC4-UC5 kabul testleri
+- [x] [DB/Test] Eşzamanlı sipariş ve stok testi (`test_orders_concurrency.py`)
+- [ ] [DB/Test] UC4-UC5 uçtan uca kabul testi (kabul testi PR'ında)
 
 ## Faz 3 - Toplama ve teslim: UC6-UC8 (H12-H13)
 - [x] [BE] UC6 Toplama Listesi: siparişlerden ürün bazında toplam miktar
@@ -77,7 +78,8 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 - [ ] [FE] Teslim noktası ekranı: kod girişi + simüle "bölme açıldı" mesajı (bölme numarası gösterilmez)
 - [x] [BE] Alma süresi kuralları: bitimden 1 gün önce hatırlatma, süre dolunca "Alınmadı", kontrol sayfa açılışında yapılır (K-009)
 - [ ] [FE] Üretici ve yönetici için "Alınmadı" siparişler görünümü
-- [ ] [DB/Test] Teslim kodu ve alma süresi testleri, liste miktarı = sipariş toplamı testi, UC6-UC8 kabul testleri
+- [x] [DB/Test] Teslim kodu ve alma süresi testleri, liste miktarı = sipariş toplamı testi
+- [ ] [DB/Test] UC6-UC8 uçtan uca kabul testi (kabul testi PR'ında)
 - [x] [TEST] FR-4.2.24: hazır işaretlemeden önce/sonra alma süresi testi (sipariş modeli gelince)
 
 ## Faz 4 - Kalite, dağıtım, pilot (H13-H15)
