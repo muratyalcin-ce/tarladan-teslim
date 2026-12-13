@@ -65,7 +65,7 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 - [x] [BE] Grup Yöneticisi hasat listesi kalemini kaldırır
 - [x] [BE] Ödenmemiş siparişi iptal et ve stoğu geri yaz
 - [x] [DB/Test] Eşzamanlı sipariş ve stok testi (`test_orders_concurrency.py`)
-- [ ] [DB/Test] UC4-UC5 uçtan uca kabul testi (kabul testi PR'ında)
+- [x] [DB/Test] UC4-UC5 uçtan uca kabul testi (`test_uc4_uc5_acceptance.py`)
 
 ## Faz 3 - Toplama ve teslim: UC6-UC8 (H12-H13)
 - [x] [BE] UC6 Toplama Listesi: siparişlerden ürün bazında toplam miktar
@@ -87,7 +87,7 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 - [ ] [FE] Erişilebilirlik kontrolü: WCAG 2.2 AA (karşıtlık, klavye, etiketli alanlar)
 - [ ] [FE] Mobil sayfa yükleme ölçümü: hasat listesi ve sipariş sayfaları 3 saniyenin altında (5 ölçüm ortalaması)
 - [ ] [ALT] Güvenlik kontrol listesi (Fizibilite Tablo 15, OWASP Top 10:2025)
-- [ ] [ALT] Oracle Cloud sunucu kurulumu, Docker ile yayın, oracle.myalcyn.dev + Let's Encrypt HTTPS
+- [x] [ALT] Oracle Cloud sunucu kurulumu, Docker ile yayın, oracle.myalcyn.dev + Let's Encrypt HTTPS
 - [ ] [ALT] Günlük veritabanı yedeği (sunucu dışında)
 - [ ] [DB/Test] Demo verisi: 1 üretici, 3 tüketici, 1 yönetici, örnek hasat listesi
 - [ ] [DB/Test] 8 use-case'in 8'i kabul testlerinden geçer (başarı ölçütü)

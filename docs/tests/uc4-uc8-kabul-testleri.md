@@ -91,9 +91,15 @@ yazılmadığını doğrular.
 | FR-4.4.7, FR-4.4.10–FR-4.4.11 | `test_group_applications.py` | İkinci karar 409, HTMX satırı ve başvuru zamanı. |
 | FR-4.3.14 | `test_groups_join.py` | Reddedilen üyenin aynı üyelik kaydıyla yeniden katılması. |
 
+## Uçtan uca UC4–UC5
+
+| FR | Test dosyası | Kapsam |
+| --- | --- | --- |
+| FR-4.5.19–FR-4.5.20, FR-4.6.1–FR-4.6.25 | `test_uc4_uc5_acceptance.py` | Üretici listeyi yayınlar; tüketici 2 kg sipariş verip öder; toplam 50,00 TL, sipariş ödendi ve kalan stok 8 kg. |
+
 ## Notlar
 
-- Uçtan uca UC4–UC5 ve UC6–UC8 kabul testleri ayrı bir DB/Test PR'ında
-  eklenecektir; bu dosya mevcut FR–test eşlemesini belgeler.
+- Uçtan uca UC4–UC5 kabul testi `test_uc4_uc5_acceptance.py` ile eklendi.
+  UC6–UC8 uçtan uca kabul testi ayrı bir DB/Test PR'ında eklenecektir.
 - Testler her aktör için ayrı `AsyncClient` ve oturum çerezi kullanır.
 - CSRF belirteçleri ilgili formun `action` değerine göre alınır.
