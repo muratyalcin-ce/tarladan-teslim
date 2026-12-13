@@ -36,10 +36,10 @@ make test
 | Use-case | FR'ler | Durum |
 | --- | --- | --- |
 | UC1 Grup Oluştur | FR-4.2.1, FR-4.2.5 (kısmi: yalnız alt sınır), FR-4.2.8 (kısmi: yalnız geçerli değerler 5 ve 7), FR-4.2.10 (kısmi: yalnız geçerli 2 ve 3 gün), FR-4.2.11, FR-4.2.16, FR-4.2.17 (kısmi: Grup Yöneticisi görür, Tüketici görmez), FR-4.2.18, FR-4.2.19, FR-4.2.20, FR-4.2.21, FR-4.2.22 (kısmi: yalnız GET), FR-4.10.6 (kısmi: yalnız `/groups/new`, belirteçsiz POST → 403), FR-4.10.7 (kısmi: yalnız `/groups/new` CSRF'siz POST'ta grup oluşmaz) | Bu dosyada doğrulanır |
-| UC1 Grup Oluştur | FR-4.2.24 | Ertelendi: sipariş modeli ve teslimata hazır işaretleme henüz yok |
-| UC2 Gruba Katıl | FR-4.3.1, FR-4.3.2, FR-4.3.5, FR-4.3.6 (kısmi: yalnız kayıt yolu), FR-4.3.7 (sayfadaki rol seçenekleri), FR-4.3.9, FR-4.3.10, FR-4.3.11 (kısmi: veritabanı (user_id, group_id) benzersizlik kısıtı bu dosyada denetlenmez), FR-4.3.12, FR-4.3.13, FR-4.3.14 (kısmi: yalnız Üretici dalı), FR-4.3.18, FR-4.3.19, FR-4.3.20 | Bu dosyada doğrulanır |
-| UC3 Üretici Başvurusunu Onayla | FR-4.4.1 (kısmi: yalnız grup dışı kullanıcı), FR-4.4.3 (kısmi: ad soyad ve e-posta; başvuru zamanı yok), FR-4.4.4, FR-4.4.5, FR-4.4.6, FR-4.4.7 (kısmi: yalnız reddedilmiş başvuruya onay), FR-4.4.11 | Bu dosyada doğrulanır |
-| UC3 Üretici Başvurusunu Onayla | FR-4.4.12–FR-4.4.13 | Ertelendi: üretici hasat listesi işlemleri UC4 ile gelecek |
+| UC1 Grup Oluştur | FR-4.2.24 | Bu dosyada değil; `tests/test_delivery_ready.py::test_window_change_applies_only_to_later_orders` ile doğrulanır |
+| UC2 Gruba Katıl | FR-4.3.1, FR-4.3.2, FR-4.3.5, FR-4.3.6, FR-4.3.7 (sayfadaki rol seçenekleri), FR-4.3.9, FR-4.3.10, FR-4.3.11 (kısmi: veritabanı (user_id, group_id) benzersizlik kısıtı bu dosyada denetlenmez), FR-4.3.12, FR-4.3.13, FR-4.3.14 (kısmi: yalnız Üretici dalı), FR-4.3.18, FR-4.3.19, FR-4.3.20 | Bu dosyada ve `tests/test_groups_join.py`'de doğrulanır |
+| UC3 Üretici Başvurusunu Onayla | FR-4.4.1 (kısmi: yalnız grup dışı kullanıcı), FR-4.4.3, FR-4.4.4, FR-4.4.5, FR-4.4.6, FR-4.4.7 (kısmi: yalnız reddedilmiş başvuruya onay), FR-4.4.11 | Bu dosyada ve `tests/test_group_applications.py`'de doğrulanır |
+| UC3 Üretici Başvurusunu Onayla | FR-4.4.12–FR-4.4.13 | Bu dosyada değil; `tests/test_harvest_lists_create.py` ve `tests/test_group_applications.py` ile doğrulanır |
 
 HTMX'e özgü FR-4.4.10 ve FR-4.4.11 ile ayrıntılı hata/CSRF/atomiklik
 senaryoları mevcut `tests/test_group_applications.py`,

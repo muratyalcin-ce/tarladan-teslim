@@ -118,7 +118,7 @@ pyproject.toml, uv.lock          bağımlılıklar ve kilitli sürümler
 - Veritabanı erişimi async SQLAlchemy + psycopg ile. Yeni kod bu düzene uyar.
 - Alembic zinciri 0001 baseline ile başlar; tablolar artımlarla eklenir. Güncel head için: `uv run alembic heads`
 - htmx depoda (app/static) duruyor. CDN bağlantısı eklenmez.
-- Mevcut uç noktalar: `/`, `GET/POST /register`, `GET/POST /login`, `POST /logout`, `GET /kvkk`, `GET /groups/new`, `/hello` (htmx örneği), `/healthz`, `/readyz`, `/nginx-health`.
+- Mevcut sayfa uç noktaları aşağıdaki “Sayfa–endpoint sözleşmesi” tablosunda listelenmiştir; operasyonel uçlar `/healthz`, `/readyz`, `/nginx-health`, htmx örneği ise `/hello` yolundadır.
 - Test ve migration komutları README.md'dedir.
 
 ## Veri modeli (taslak)
@@ -156,8 +156,8 @@ erDiagram
 | `harvest_list_items` | ürün, birim, fiyat `Numeric(10,2)`, kalan miktar; `(liste, ürün)` benzersiz; üreticinin girdiği miktar 1–100.000 arası tam sayı; kalan miktar satıldıkça 0'a inebilir (K-032) |
 | `orders` | tüketici üyeliği, hasat listesi, durum (`cancelled` = iptal edildi, K-028), simüle ödeme durumu, toplam, teslim zamanları |
 | `order_items` | miktar, birim, birim fiyat, satır toplamı; ürün adı/birim/fiyat sipariş anında kopyalanır |
-| `delivery_codes` | sipariş başına benzersiz, yalnızca kod özeti, son kullanma, kullanım zamanı |
-| `notifications` | kullanıcı, tür, mesaj/veri, okunma zamanı, yalnızca uygulama içi |
+| `delivery_codes` | sipariş başına benzersiz, 64 karakterlik kod özeti, son kullanma, kullanım zamanı; hatalı deneme sayacı ve kilidi `users` alanlarındadır (K-027) |
+| `notifications` | kullanıcı, `order_id`, geçerli olduğu sürece düz `delivery_code`, oluşturulma ve okunma zamanı; yalnızca uygulama içi |
 
 Veritabanı değerleri (K-033): rol `manager` = Grup Yöneticisi, `producer` = Üretici, `consumer` = Tüketici; üyelik durumu `active` = aktif, `pending` = onay bekliyor, `rejected` = reddedildi; sipariş durumu `cancelled` = iptal edildi.
 
@@ -169,9 +169,9 @@ Kurallar:
 - "Alınmadı" ve hatırlatma durumu arka plan işiyle değil, sayfa okunurken hesaplanır (K-009).
 - Pilot verisi KVKK gereği 30 gün içinde silinir veya anonimleştirilir.
 
-## Sayfa–endpoint sözleşmesi (taslak)
+## Sayfa–endpoint sözleşmesi
 
-Arayüz metinleri Türkçe, kod ve URL yolları İngilizcedir. Her satır için başarı davranışı ve yetki kontrolü implementasyondan önce netleştirilir.
+Arayüz metinleri Türkçe, kod ve URL yolları İngilizcedir. Aşağıdaki tablo uygulanan yolları, şablonları ve yetki kurallarını gösterir.
 
 | Metot | Yol | Rol | Şablon / parça | Not |
 | --- | --- | --- | --- | --- |
@@ -188,25 +188,27 @@ Arayüz metinleri Türkçe, kod ve URL yolları İngilizcedir. Her satır için 
 | GET | `/groups/{group_id}/applications` | Grup Yöneticisi | `groups/applications.html` | UC3 |
 | POST | `/groups/{group_id}/applications/{membership_id}/approve` | Grup Yöneticisi | `partials/application_row.html` | UC3 |
 | POST | `/groups/{group_id}/applications/{membership_id}/reject` | Grup Yöneticisi | `partials/application_row.html` | UC3 |
-| GET | `/groups/{group_id}/harvest-lists` | üye | `harvest/list.html` | UC4 listesi |
-| GET/POST | `/groups/{group_id}/harvest-lists/new` | Üretici | `harvest/new.html` | UC4 |
-| POST | `/harvest-lists/{list_id}/items` | Üretici (sahip) | `partials/harvest_item_row.html` | htmx kalem ekleme (yalnızca taslak, K-025) |
-| POST | `/harvest-lists/{list_id}/items/{item_id}/delete` | Üretici (sahip) | — | htmx kalem silme (yalnızca taslak, K-025) |
-| POST | `/harvest-lists/{list_id}/publish` | Üretici (sahip) | belirlenecek | Listeyi yayınla (K-025) |
-| — | yol belirlenecek | Grup Yöneticisi | belirlenecek | Grup Yöneticisi hasat listesi kalemini kaldırır; siparişli kalemde 409 (K-020, K-030) |
-| GET | `/harvest-lists/{list_id}` | grup üyesi / sipariş veren | `harvest/detail.html` | K-007 görünürlük |
+| GET | `/groups/{group_id}/harvest-lists` | üye | `harvest_lists/list.html` | UC4 listesi |
+| GET/POST | `/groups/{group_id}/harvest-lists/new` | Üretici | `harvest_lists/new.html` | UC4 |
+| GET | `/groups/{group_id}/uncollected` | Grup Yöneticisi | `groups/uncollected.html` | Alınmadı siparişler (FR-4.9.25) |
+| POST | `/harvest-lists/{list_id}/items` | Üretici (sahip) | `partials/harvest_items.html` | htmx kalem ekleme (yalnızca taslak, K-025) |
+| POST | `/harvest-lists/{list_id}/items/{item_id}/delete` | Üretici (sahip) | `partials/harvest_items.html` | htmx kalem silme (yalnızca taslak, K-025) |
+| POST | `/harvest-lists/{list_id}/deadline` | Üretici (sahip) | `harvest_lists/detail.html` | Taslakta son sipariş zamanını güncelle (FR-4.5.9) |
+| POST | `/harvest-lists/{list_id}/publish` | Üretici (sahip) | `harvest_lists/detail.html` | Listeyi yayınla (K-025) |
+| POST | `/harvest-lists/{list_id}/items/{item_id}/remove` | Grup Yöneticisi | `harvest_lists/detail.html` | Siparişsiz kalemi kaldır; siparişli kalemde 409 (K-020, K-030) |
+| GET | `/harvest-lists/{list_id}` | grup üyesi / sipariş veren | `harvest_lists/detail.html` | K-007 görünürlük |
 | GET/POST | `/harvest-lists/{list_id}/order` | Tüketici | `orders/new.html` | UC5 |
-| GET | `/orders/{order_id}/payment` | Tüketici (sahip) | belirlenecek | Simüle ödeme ekranı (K-024) |
+| GET | `/harvest-lists/{list_id}/order/total` | Tüketici | `partials/order_total.html` | Canlı toplam, sayfa yenilenmeden (FR-4.6.6) |
+| GET | `/orders/{order_id}/payment` | Tüketici (sahip) | `orders/payment.html` | Simüle ödeme ekranı (K-024) |
 | POST | `/orders/{order_id}/payment` | Tüketici (sahip) | `orders/payment.html` | Simüle ödeme |
 | GET | `/orders` | Tüketici | `orders/list.html` | Kendi siparişleri |
-| GET | `/harvest-lists/{list_id}/collection` | Üretici (sahip) | `fulfillment/collection.html` | UC6 |
-| GET | `/harvest-lists/{list_id}/delivery` | Üretici (sahip) | `fulfillment/delivery.html` | UC7 |
+| GET | `/harvest-lists/{list_id}/collection` | Üretici (sahip) | `harvest_lists/collection.html` | UC6 |
+| GET | `/harvest-lists/{list_id}/delivery` | Üretici (sahip) | `harvest_lists/delivery.html` | UC7 |
 | POST | `/orders/{order_id}/ready` | Üretici (sahip) | `partials/delivery_row.html` | Teslim kodunu üretir |
 | GET | `/pickup` | oturumlu | `pickup/index.html` | Teslim noktası ekranı |
 | POST | `/pickup/verify` | oturumlu | `partials/pickup_result.html` | UC8; simüle bölme |
 | GET | `/notifications` | oturumlu | `notifications/index.html` | Uygulama içi |
 | POST | `/notifications/{id}/read` | oturumlu | — | Okundu işaretle |
-| — | yol belirlenecek | Grup Yöneticisi | belirlenecek | Grup Yöneticisinin "Alınmadı" siparişler sayfası |
 
 Her form POST'u CSRF korumalıdır; htmx parçaları yalnızca yetkili kullanıcıya döner. Yetkisiz erişimde 403 veya güvenli yönlendirme kullanılır. Kesin hata/başarı yönlendirmeleri ilgili artımın kabul testlerinde netleştirilir.
 
@@ -230,6 +232,7 @@ Her form POST'u CSRF korumalıdır; htmx parçaları yalnızca yetkili kullanıc
 - İş kuralları ya da kararlarla çelişen bir istek gelirse uygulamadan önce çelişkiyi söyle.
 
 ## Kararlar (yeni karar EN ÜSTE eklenecektir, eski kararlar silinmez, "yerine geçti" diye işaretlenmesi gerekir)
+- K-043 - 13.12.2026 - Bildirim kaydı `order_id` ve geçerli olduğu sürece düz `delivery_code` ile tutulur; ayrı tür/mesaj/payload alanı yoktur. Yönetici kalem kaldırma yolu `POST /harvest-lists/{list_id}/items/{item_id}/remove`, Alınmadı sayfası `GET /groups/{group_id}/uncollected`, canlı sipariş toplamı `GET /harvest-lists/{list_id}/order/total` yolundadır.
 - K-042 - 05.12.2026 - UC2 "onay bekleyen üyelik sayfası" ayrı bir yol değildir, /join/{invite_code} bu işi görür. Üretici başvurudan sonra buraya yönlendirilir, sayfa grup adını ve üyeliğin güncel durumunu gösterir.
 - K-041 - 05.12.2026 - PR'lar varsayılan olarak "Rebase and merge" ile birleştirilir (düz geçmiş, merge commit yok). Dala main merge edilmişse "Squash and merge". (#18 bu karardan önce merge commit ile birleşti.)
 - K-040 - 05.12.2026 - Giriş sonrası yönlendirme (next): yalnızca tek "/" ile başlayan iç yol kabul edilir ("//" ile başlayan ya da şema içeren reddedilir); güvensizse "/". Oturumsuz POST isteğinde /login yönlendirmesine next eklenmez. (K-039 önerildi, #20 birleşince geçersiz kaldı; yazılmadı.)
