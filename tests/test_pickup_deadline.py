@@ -155,6 +155,21 @@ async def test_not_picked_up_label(async_client, db_session, monkeypatch, offset
     assert element_text(page.text, f"order-{order_id}-status") == label
 
 
+async def test_not_picked_up_is_computed_on_read_without_status_write(
+    async_client, db_session, monkeypatch
+):
+    """FR-4.9.22: "Alınmadı" okuma anında hesaplanır; arka plan işi durumu yazmaz."""
+    data = await setup_pickup(db_session)
+    order_id = await add_ready_order(db_session, data)
+    set_now(monkeypatch, DEADLINE)
+    await _login(async_client, email=data["emails"]["consumer"])
+
+    page = await async_client.get("/orders")
+
+    assert element_text(page.text, f"order-{order_id}-status") == "Alınmadı"
+    assert await order_state(db_session, order_id) == ("ready_for_pickup", "paid")
+
+
 # FR-4.9.23 --------------------------------------------------------------------
 
 
