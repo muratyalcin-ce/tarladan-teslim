@@ -32,6 +32,7 @@ from app.services.orders import (
     list_order_items,
     list_user_orders,
     parse_order_form,
+    parse_quantities,
     pay_order,
     payment_conflict_message,
     quantity_field,
@@ -112,6 +113,35 @@ async def order_page(
         )
     items = await list_order_items(db, access.list_id)
     return _render_form(request, list_id=access.list_id, items=items)
+
+
+@router.get("/harvest-lists/{list_id}/order/total", response_class=HTMLResponse)
+async def order_total(
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_session)],
+    access: Annotated[HarvestListAccess, Depends(require_order_consumer)],
+):
+    """Return the server-computed total for the live order form (FR-4.6.6).
+
+    htmx sends only the quantity fields; the response is the total fragment, so
+    the page is not reloaded. Invalid quantities count as zero; the full form
+    still validates them on submit. A closed list returns 409 and no total.
+    """
+    if access.is_closed:
+        return HTMLResponse(status_code=status.HTTP_409_CONFLICT, headers=NO_STORE_HEADERS)
+
+    items = await list_order_items(db, access.list_id)
+    quantities, _, _ = parse_quantities(
+        [item["id"] for item in items],
+        request.query_params,
+    )
+    total = compute_total(items, quantities)
+    return render(
+        request,
+        "partials/order_total.html",
+        {"total_label": format_price_tr(total)},
+        headers=NO_STORE_HEADERS,
+    )
 
 
 @router.post("/harvest-lists/{list_id}/order", response_class=HTMLResponse)

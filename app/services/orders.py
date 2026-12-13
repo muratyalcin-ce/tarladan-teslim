@@ -115,6 +115,35 @@ class OrderForm:
         return bool(self.field_errors) or self.error is not None
 
 
+def parse_quantities(
+    item_ids: list[int], values: Mapping[str, Any]
+) -> tuple[dict[int, int], dict[str, str], dict[str, str]]:
+    """Read the list's quantity fields (FR-4.6.9, FR-4.6.14).
+
+    Returns the positive quantities by item id, the raw values for re-rendering,
+    and field errors. Fields for other items and any client-side total are
+    ignored. Shared by the full order form and the live-total endpoint.
+    """
+    quantities: dict[int, int] = {}
+    raw_values: dict[str, str] = {}
+    field_errors: dict[str, str] = {}
+
+    for item_id in item_ids:
+        name = quantity_field(item_id)
+        raw = values.get(name, "")
+        if not isinstance(raw, str):
+            field_errors[name] = ORDER_QUANTITY_INVALID_MESSAGE
+            continue
+        raw_values[name] = raw.strip()
+        quantity, error = parse_order_quantity(raw)
+        if error is not None or quantity is None:
+            field_errors[name] = error or ORDER_QUANTITY_INVALID_MESSAGE
+        elif quantity > 0:
+            quantities[item_id] = quantity
+
+    return quantities, raw_values, field_errors
+
+
 def parse_order_form(item_ids: list[int], form: Mapping[str, Any]) -> OrderForm:
     """Validate quantities and the withdrawal acknowledgement (FR-4.6.7 – FR-4.6.10).
 
@@ -122,18 +151,7 @@ def parse_order_form(item_ids: list[int], form: Mapping[str, Any]) -> OrderForm:
     sent with the form are ignored (FR-4.6.14).
     """
     result = OrderForm()
-    for item_id in item_ids:
-        name = quantity_field(item_id)
-        raw = form.get(name, "")
-        if not isinstance(raw, str):
-            result.field_errors[name] = ORDER_QUANTITY_INVALID_MESSAGE
-            continue
-        result.values[name] = raw.strip()
-        quantity, error = parse_order_quantity(raw)
-        if error is not None or quantity is None:
-            result.field_errors[name] = error or ORDER_QUANTITY_INVALID_MESSAGE
-        elif quantity > 0:
-            result.quantities[item_id] = quantity
+    result.quantities, result.values, result.field_errors = parse_quantities(item_ids, form)
 
     result.acknowledged = form.get(ACK_FIELD) == "1"
     if not result.acknowledged:

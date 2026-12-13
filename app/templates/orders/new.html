@@ -65,8 +65,16 @@
         {% endif %}
       </div>
 
-      {# Sunucunun hesapladığı toplam; canlı güncelleme ayrı iş (FR-4.6.6). #}
-      <p>Toplam: <span id="order-total">{{ total_label }}</span></p>
+      {# Sunucunun hesapladığı toplam; miktar değişince htmx ile yenilenir (FR-4.6.6). #}
+      <p>Toplam: <span
+        id="order-total"
+        hx-get="/harvest-lists/{{ list_id }}/order/total"
+        hx-trigger="input changed delay:200ms from:closest form"
+        hx-include="[name^='quantity_']"
+        hx-target="this"
+        hx-swap="innerHTML"
+        aria-live="polite"
+      >{{ total_label }}</span></p>
 
       <button type="submit">Siparişi ver</button>
     </form>
