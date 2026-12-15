@@ -60,12 +60,14 @@
                   <button type="button" class="user-menu__item" aria-disabled="true">
                     Profilim <span class="badge">yakında</span>
                   </button>
-                  <button type="button" class="user-menu__item" aria-disabled="true">
-                    Siparişlerim <span class="badge">yakında</span>
-                  </button>
-                  <button type="button" class="user-menu__item" aria-disabled="true">
-                    Bildirimler <span class="badge">yakında</span>
-                  </button>
+                  <a class="user-menu__item" href="/orders"{% if request.url.path == "/orders" %} aria-current="page"{% endif %}>Siparişlerim</a>
+                  <a class="user-menu__item" href="/pickup"{% if request.url.path == "/pickup" %} aria-current="page"{% endif %}>Teslim noktası</a>
+                  <a class="user-menu__item" href="/notifications"{% if request.url.path == "/notifications" %} aria-current="page"{% endif %}>
+                    Bildirimler
+                    {% if unread_count is not none %}
+                    <span class="badge">{{ unread_count }}</span>
+                    {% endif %}
+                  </a>
                 </div>
 
                 <form class="user-menu__logout" method="post" action="/logout">
@@ -96,7 +98,10 @@
     <footer class="site-footer">
       <div class="site-footer__inner">
         <span>Tarladan Teslim · BMT-315 Yazılım Mühendisliği</span>
-        <a href="/kvkk"{% if request.url.path == "/kvkk" %} aria-current="page"{% endif %}>KVKK Aydınlatma Metni</a>
+        <span class="site-footer__links">
+          <a href="/guide"{% if request.url.path == "/guide" %} aria-current="page"{% endif %}>Kullanım kılavuzu</a>
+          <a href="/kvkk"{% if request.url.path == "/kvkk" %} aria-current="page"{% endif %}>KVKK Aydınlatma Metni</a>
+        </span>
       </div>
     </footer>
   </body>

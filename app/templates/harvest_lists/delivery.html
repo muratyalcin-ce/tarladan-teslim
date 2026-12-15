@@ -3,20 +3,27 @@
 {% block title %}Teslim Listesi · {{ app_name }}{% endblock %}
 
 {% block content %}
-  <h1>Teslim listesi</h1>
+  <div class="page">
+    <p class="back-link"><a href="/harvest-lists/{{ list_id }}">Hasat listesine dön</a></p>
+    <h1>Teslim listesi</h1>
 
-  {% if error %}
-  <p id="delivery-error" role="alert">{{ error }}</p>
-  {% endif %}
+    {% if error %}
+      <div class="flash-stack">
+        <p id="delivery-error" class="flash flash--error" role="alert">{{ error }}</p>
+      </div>
+    {% endif %}
 
-  {# Her ödenmiş sipariş bir satır, sipariş numarası sırasıyla (FR-4.8.3). #}
-  {% if orders %}
-  <ul id="delivery-list">
-    {% for order in orders %}
-      {% include "partials/delivery_row.html" %}
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p id="delivery-empty">{{ empty_message }}</p>
-  {% endif %}
+    {# Her ödenmiş sipariş bir satır, sipariş numarası sırasıyla (FR-4.8.3). #}
+    {% if orders %}
+      <ul id="delivery-list">
+        {% for order in orders %}
+          {% include "partials/delivery_row.html" %}
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div id="delivery-empty" class="empty-state">
+        <p>{{ empty_message }}</p>
+      </div>
+    {% endif %}
+  </div>
 {% endblock %}

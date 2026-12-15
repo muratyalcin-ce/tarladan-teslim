@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Kullanım kılavuzu · {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <h1>Kullanım kılavuzu</h1>
+    <p class="lede">
+      Tarladan Teslim'de grup üyeleri, üreticiler ve Grup Yöneticisinin haftalık
+      sipariş döngüsünde izleyeceği adımlar.
+    </p>
+
+    <section class="card guide-section" aria-labelledby="guide-consumer">
+      <h2 id="guide-consumer">Tüketici</h2>
+      <ol>
+        <li>Grup davet bağlantısını açın; tüketici olarak doğrudan gruba katılırsınız.</li>
+        <li><strong>Hasat listeleri</strong> sayfasından açık bir listeyi seçin.</li>
+        <li>Her ürün için miktar girin. Toplam, miktar değiştikçe sayfa yenilenmeden güncellenir.</li>
+        <li>Cayma hakkı olmadığı bilgisini okuyup onay kutusunu işaretleyin ve siparişi verin.</li>
+        <li>Ödeme ekranında <strong>Ödemeyi tamamla</strong> ile simüle ödemeyi bitirin.</li>
+        <li>Ürün teslim noktasına bırakılınca bildirimde çıkan 6 haneli teslim kodunu teslim noktası ekranına girin.</li>
+      </ol>
+      <p class="guide-links">
+        <a class="btn btn--secondary btn--small" href="/orders">Siparişlerim</a>
+        <a class="btn btn--secondary btn--small" href="/pickup">Teslim noktası</a>
+        <a class="btn btn--secondary btn--small" href="/notifications">Bildirimler</a>
+      </p>
+    </section>
+
+    <section class="card guide-section" aria-labelledby="guide-producer">
+      <h2 id="guide-producer">Üretici</h2>
+      <ol>
+        <li>Grubunuza girin ve <strong>Hasat listeleri</strong> bağlantısını açın.</li>
+        <li><strong>Hasat listesi aç</strong> ile son sipariş tarihini ve saatini belirleyip taslak listeyi oluşturun.</li>
+        <li>Taslak listeye katalogdan ürün ekleyin; fiyat ve miktarı girin. Yanlış kalemi silmek için <strong>Sil</strong> düğmesini kullanın.</li>
+        <li>Listeyi <strong>Listeyi yayınla</strong> ile yayına alın. Yayındaki listeyi üretici değiştiremez.</li>
+        <li>Siparişlerden sonra <strong>Toplama listesi</strong> ile ürün bazında toplam miktarları görün.</li>
+        <li><strong>Teslim listesi</strong> sayfasında ödenmiş siparişleri <strong>Teslim noktasına bırakıldı</strong> olarak işaretleyin.</li>
+        <li>Teslim edilmeyen siparişler teslim listesinde <strong>Alınmadı</strong> etiketiyle görünür.</li>
+      </ol>
+    </section>
+
+    <section class="card guide-section" aria-labelledby="guide-manager">
+      <h2 id="guide-manager">Grup Yöneticisi</h2>
+      <ol>
+        <li>Grup ayrıntı sayfasından davet bağlantısını paylaşın.</li>
+        <li><strong>Grup ayarları</strong> ile teslim günlerini ve alma süresini güncelleyin.</li>
+        <li>Üretici başvurularını <strong>Başvurular</strong> sayfasından onaylayın veya reddedin.</li>
+        <li>Yayındaki açık bir listede siparişi olmayan uygunsuz kalemi <strong>Kaldır</strong> ile çıkarın.</li>
+        <li><strong>Alınmadı siparişler</strong> sayfasından süresi geçmiş teslim edilmemiş siparişleri takip edin.</li>
+      </ol>
+    </section>
+
+    <section class="card guide-section" aria-labelledby="guide-pickup">
+      <h2 id="guide-pickup">Teslim noktası</h2>
+      <p>
+        Teslim noktası ekranında yalnızca tüketicinin bildirimindeki 6 haneli kod
+        girilir. Kod doğrulandığında <strong>Bölme açıldı.</strong> iletisi gösterilir;
+        bölme numarası veya sipariş bilgisi gösterilmez. Art arda beş hatalı denemeden
+        sonra hesap 15 dakika kilitlenir.
+      </p>
+    </section>
+
+    <p class="back-link"><a href="/">Ana sayfaya dön</a></p>
+  </div>
+{% endblock %}

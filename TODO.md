@@ -54,13 +54,13 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 - [x] [BE] Üretici yetki fonksiyonu (require_active_producer benzeri, FR-4.5.1) + FR-4.4.12/13 hasat listesi sayfası testi — UC4 ile
 - [x] [BE] Son sipariş tarihi geçince yeni sipariş kapanı ve; liste yalnızca sipariş verenlere görünür (K-007)
 - [x] [BE] İçerik denetimi: telefon, IBAN, bağlantı içeren metinleri engelleme + birim testleri (grup adı ve teslim noktası dahil, UC1 A2)
-- [ ] [FE] UC4 Hasat listesi oluşturma ekranı (HTMX ile kalem ekleme/silme)
+- [x] [FE] UC4 Hasat listesi oluşturma ekranı (HTMX ile kalem ekleme/silme)
 - [x] [BE] UC5 Ön Sipariş Ver: miktar kalan stoğu aşamaz, stok düşümü işlem bütünlüğüyle
-- [ ] [FE] UC5 Hasat listesini görüntüleme ve sipariş ekranı
-- [ ] [FE] Sipariş öncesi "cayma hakkı yoktur" bilgisi + onay kutusu
+- [x] [FE] UC5 Hasat listesini görüntüleme ve sipariş ekranı
+- [x] [FE] Sipariş öncesi "cayma hakkı yoktur" bilgisi + onay kutusu
 - [x] [BE] Simüle ödeme adımı (yalnızca ödeme durumu kaydı)
-- [ ] [FE] Simüle ödeme ekranı: "Bu bir simülasyondur", kart alanı yok
-- [ ] [FE] "Siparişlerim" ekranı: sipariş durumları
+- [x] [FE] Simüle ödeme ekranı: "Bu bir simülasyondur", kart alanı yok
+- [x] [FE] "Siparişlerim" ekranı: sipariş durumları
 - [x] [BE] Hasat listesi yayınlama (taslak/yayında durumu)
 - [x] [BE] Grup Yöneticisi hasat listesi kalemini kaldırır
 - [x] [BE] Ödenmemiş siparişi iptal et ve stoğu geri yaz
@@ -69,21 +69,21 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 
 ## Faz 3 - Toplama ve teslim: UC6-UC8 (H12-H13)
 - [x] [BE] UC6 Toplama Listesi: siparişlerden ürün bazında toplam miktar
-- [ ] [FE] UC6 Toplama listesi ekranı (telefonda okunur)
+- [x] [FE] UC6 Toplama listesi ekranı (telefonda okunur)
 - [x] [BE] UC7 Teslim Listesi: sipariş bazında liste, "teslim noktasına bırakıldı" işareti, teslim kodu üretimi
-- [ ] [FE] UC7 Teslim listesi ekranı
+- [x] [FE] UC7 Teslim listesi ekranı
 - [x] [BE] Uygulama içi bildirimler: ürün teslim noktasında + kod gösterimi
-- [ ] [FE] Bildirim alanı (menüde sayaç ve liste)
+- [x] [FE] Bildirim alanı (menüde sayaç ve liste)
 - [x] [BE] UC8 Teslimi İşaretle: kod doğrulama, tek kullanım, süre kontrolü, hatalı deneme sınırı
-- [ ] [FE] Teslim noktası ekranı: kod girişi + simüle "bölme açıldı" mesajı (bölme numarası gösterilmez)
+- [x] [FE] Teslim noktası ekranı: kod girişi + simüle "bölme açıldı" mesajı (bölme numarası gösterilmez)
 - [x] [BE] Alma süresi kuralları: bitimden 1 gün önce hatırlatma, süre dolunca "Alınmadı", kontrol sayfa açılışında yapılır (K-009)
-- [ ] [FE] Üretici ve yönetici için "Alınmadı" siparişler görünümü
+- [x] [FE] Üretici ve yönetici için "Alınmadı" siparişler görünümü
 - [x] [DB/Test] Teslim kodu ve alma süresi testleri, liste miktarı = sipariş toplamı testi
 - [ ] [DB/Test] UC6-UC8 uçtan uca kabul testi (kabul testi PR'ında)
 - [x] [TEST] FR-4.2.24: hazır işaretlemeden önce/sonra alma süresi testi (sipariş modeli gelince)
 
 ## Faz 4 - Kalite, dağıtım, pilot (H13-H15)
-- [ ] [FE] Uygulama içi kullanım kılavuzu (üretici, tüketici, yönetici)
+- [x] [FE] Uygulama içi kullanım kılavuzu (üretici, tüketici, yönetici)
 - [ ] [FE] Erişilebilirlik kontrolü: WCAG 2.2 AA (karşıtlık, klavye, etiketli alanlar)
 - [ ] [FE] Mobil sayfa yükleme ölçümü: hasat listesi ve sipariş sayfaları 3 saniyenin altında (5 ölçüm ortalaması)
 - [ ] [ALT] Güvenlik kontrol listesi (Fizibilite Tablo 15, OWASP Top 10:2025)

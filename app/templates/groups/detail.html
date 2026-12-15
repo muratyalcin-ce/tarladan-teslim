@@ -3,11 +3,11 @@
 {% block title %}{{ group_name }} · {{ app_name }}{% endblock %}
 
 {% block content %}
-  <div class="auth">
+  <div class="page">
     <h1>{{ group_name }}</h1>
     <p class="lede">Rolünüz: {{ role_label }}</p>
 
-    <dl>
+    <dl class="meta-list">
       <dt>Teslim noktası</dt>
       <dd>{{ pickup_point }}</dd>
 
@@ -23,11 +23,13 @@
       {% endif %}
     </dl>
 
-    <p><a href="/groups/{{ group_id }}/harvest-lists">Hasat listeleri</a></p>
+    <div class="action-row">
+      <a class="btn btn--secondary" href="/groups/{{ group_id }}/harvest-lists">Hasat listeleri</a>
 
-    {% if is_manager %}
-      <p><a href="/groups/{{ group_id }}/settings">Grup ayarları</a></p>
-      <p><a id="uncollected-link" href="/groups/{{ group_id }}/uncollected">Alınmadı siparişler</a></p>
-    {% endif %}
+      {% if is_manager %}
+        <a class="btn btn--secondary" href="/groups/{{ group_id }}/settings">Grup ayarları</a>
+        <a id="uncollected-link" href="/groups/{{ group_id }}/uncollected" class="btn btn--secondary">Alınmadı siparişler</a>
+      {% endif %}
+    </div>
   </div>
 {% endblock %}

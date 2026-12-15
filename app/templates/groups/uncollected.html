@@ -3,22 +3,27 @@
 {% block title %}Alınmadı Siparişler · {{ app_name }}{% endblock %}
 
 {% block content %}
-  <h1>Alınmadı siparişler</h1>
+  <div class="page">
+    <p class="back-link"><a href="/groups/{{ group_id }}">Gruba dön</a></p>
+    <h1>Alınmadı siparişler</h1>
 
-  {# Alma süresi dolmuş, teslim edilmemiş siparişler; en eski bitiş üstte (FR-4.9.25). Teslim kodu gösterilmez (FR-4.8.17). #}
-  {% if orders %}
-    <ul id="uncollected-list">
-      {% for order in orders %}
-        <li id="uncollected-order-{{ order.id }}">
-          <p>Tüketici: <span id="uncollected-order-{{ order.id }}-consumer">{{ order.consumer_name }}</span></p>
-          <p>Hasat listesi: <span id="uncollected-order-{{ order.id }}-list">{{ order.list_label }}</span></p>
-          <p>Alma süresinin bitişi: <span id="uncollected-order-{{ order.id }}-deadline">{{ order.deadline_label }}</span></p>
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p id="uncollected-empty">{{ empty_message }}</p>
-  {% endif %}
-
-  <p><a href="/groups/{{ group_id }}">Gruba dön</a></p>
+    {# Alma süresi dolmuş, teslim edilmemiş siparişler; en eski bitiş üstte (FR-4.9.25). Teslim kodu gösterilmez (FR-4.8.17). #}
+    {% if orders %}
+      <ul id="uncollected-list">
+        {% for order in orders %}
+          <li id="uncollected-order-{{ order.id }}">
+            <div class="uncollected-card__body">
+              <p>Tüketici: <span id="uncollected-order-{{ order.id }}-consumer">{{ order.consumer_name }}</span></p>
+              <p>Hasat listesi: <span id="uncollected-order-{{ order.id }}-list">{{ order.list_label }}</span></p>
+              <p>Alma süresinin bitişi: <span id="uncollected-order-{{ order.id }}-deadline">{{ order.deadline_label }}</span></p>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div id="uncollected-empty" class="empty-state">
+        <p>{{ empty_message }}</p>
+      </div>
+    {% endif %}
+  </div>
 {% endblock %}
