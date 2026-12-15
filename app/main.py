@@ -15,6 +15,7 @@ from app.routers import (
     auth_router,
     delivery_router,
     groups_router,
+    guide_router,
     harvest_lists_router,
     legal_router,
     memberships_router,
@@ -45,6 +46,7 @@ app.include_router(auth_router)
 app.include_router(groups_router)
 app.include_router(memberships_router)
 app.include_router(legal_router)
+app.include_router(guide_router)
 app.include_router(applications_router)
 app.include_router(harvest_lists_router)
 app.include_router(orders_router)

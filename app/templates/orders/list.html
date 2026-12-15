@@ -3,32 +3,39 @@
 {% block title %}Siparişlerim · {{ app_name }}{% endblock %}
 
 {% block content %}
-  <h1>Siparişlerim</h1>
+  <div class="page">
+    <h1>Siparişlerim</h1>
 
-  {# Yalnız oturumdaki kullanıcının siparişleri, en yeni üstte (FR-4.6.26, FR-4.6.28). #}
-  {% if orders %}
-    <ul id="orders-list">
-      {% for order in orders %}
-        <li id="order-{{ order.id }}">
-          <ul>
-            {% for item in order.lines %}
-              <li>{{ item.name }}: {{ item.quantity }} {{ item.unit }}</li>
-            {% endfor %}
-          </ul>
-          <p>Toplam: <span id="order-{{ order.id }}-total">{{ order.total_label }}</span></p>
-          <p>Durum: <span id="order-{{ order.id }}-status">{{ order.status_label }}</span></p>
-          {# Alma süresinin bitişine 24 saat ve daha az kaldıysa (FR-4.9.23). #}
-          {% if order.reminder_label %}
-            <p id="order-{{ order.id }}-reminder">{{ order.reminder_label }}</p>
-          {% endif %}
-          {# Ödeme bekleyen siparişte ödeme sayfasına bağlantı (FR-4.6.29). #}
-          {% if order.can_pay %}
-            <p><a id="order-{{ order.id }}-pay" href="/orders/{{ order.id }}/payment">Ödeme sayfasına git</a></p>
-          {% endif %}
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p id="orders-empty">{{ empty_message }}</p>
-  {% endif %}
+    {# Yalnız oturumdaki kullanıcının siparişleri, en yeni üstte (FR-4.6.26, FR-4.6.28). #}
+    {% if orders %}
+      <ul id="orders-list">
+        {% for order in orders %}
+          {% set status_class = 'badge badge--success' if order.status_label in ('Ödendi', 'Teslimata hazır', 'Teslim edildi') else ('badge badge--danger' if order.status_label in ('İptal edildi', 'Alınmadı') else 'badge') %}
+          <li id="order-{{ order.id }}">
+            <ul>
+              {% for item in order.lines %}
+                <li>{{ item.name }}: {{ item.quantity }} {{ item.unit }}</li>
+              {% endfor %}
+            </ul>
+            <div class="order-card__body">
+              <p>Toplam: <span id="order-{{ order.id }}-total">{{ order.total_label }}</span></p>
+              <p>Durum: <span id="order-{{ order.id }}-status" class="{{ status_class }}">{{ order.status_label }}</span></p>
+              {# Alma süresinin bitişine 24 saat ve daha az kaldıysa (FR-4.9.23). #}
+              {% if order.reminder_label %}
+                <p id="order-{{ order.id }}-reminder" class="notice notice--warning">{{ order.reminder_label }}</p>
+              {% endif %}
+              {# Ödeme bekleyen siparişte ödeme sayfasına bağlantı (FR-4.6.29). #}
+              {% if order.can_pay %}
+                <p><a id="order-{{ order.id }}-pay" href="/orders/{{ order.id }}/payment" class="btn btn--secondary btn--small">Ödeme sayfasına git</a></p>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div id="orders-empty" class="empty-state">
+        <p>{{ empty_message }}</p>
+      </div>
+    {% endif %}
+  </div>
 {% endblock %}

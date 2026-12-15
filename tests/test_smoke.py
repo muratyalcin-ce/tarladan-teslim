@@ -15,7 +15,7 @@ def test_index_renders_base_layout(client):
     assert "tarladan-logo-light.svg" in response.text
     assert "tarladan-logo-dark.svg" in response.text
     assert "İçeriğe geç" in response.text
-    assert "htmx denemesi" in response.text
+    assert "Üreticiden tüketiciye" in response.text
 
 
 def test_hello_returns_fragment(client):

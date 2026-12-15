@@ -3,27 +3,41 @@
 {% block title %}Ana Sayfa · {{ app_name }}{% endblock %}
 
 {% block content %}
-  <h1>Üreticiden tüketiciye, aracısız.</h1>
-  <p class="lede">
-    Tarladan Teslim, küçük üreticilerin ürünlerini yakın çevrelerindeki
-    tüketicilere haftalık ön siparişle ulaştırdığı yerel gıda platformudur.
-  </p>
-
-  <section class="demo-card" aria-labelledby="demo-title">
-    <h2 id="demo-title">htmx denemesi</h2>
-    <p class="muted">
-      Bu geçici bölüm, sayfa yenilenmeden sunucudan HTML parçası yüklemenin
-      çalıştığını gösterir.
+  <div class="page">
+    <h1>Üreticiden tüketiciye, aracısız.</h1>
+    <p class="lede">
+      Tarladan Teslim, küçük üreticilerin ürünlerini yakın çevrelerindeki
+      tüketicilere haftalık ön siparişle ulaştırdığı yerel gıda platformudur.
     </p>
 
-    <form class="hello-form" hx-get="/hello" hx-target="#result" hx-swap="innerHTML">
-      <label for="name">Adınız</label>
-      <div class="hello-form__row">
-        <input id="name" name="name" type="text" placeholder="Dünya" autocomplete="off" autofocus>
-        <button type="submit">Merhaba de</button>
-      </div>
-    </form>
+    <div class="action-row">
+      {% if current_user %}
+        <a class="btn" href="/orders">Siparişlerim</a>
+        <a class="btn btn--secondary" href="/notifications">Bildirimler</a>
+        <a class="btn btn--secondary" href="/pickup">Teslim noktası</a>
+      {% else %}
+        <a class="btn" href="/login">Giriş yap</a>
+        <a class="btn btn--secondary" href="/register">Kayıt ol</a>
+      {% endif %}
+    </div>
 
-    <div id="result" class="result" aria-live="polite"></div>
-  </section>
+    <div class="home-roles">
+      <section class="card" aria-labelledby="home-consumer">
+        <h2 id="home-consumer">Tüketici</h2>
+        <p>Grup davetiyle katılın, açık hasat listesinden sipariş verin ve teslim kodunuzla ürününüzü teslim alın.</p>
+      </section>
+      <section class="card" aria-labelledby="home-producer">
+        <h2 id="home-producer">Üretici</h2>
+        <p>Hasat listenizi oluşturup yayınlayın; toplama ve teslim listelerini haftalık döngüde takip edin.</p>
+      </section>
+      <section class="card" aria-labelledby="home-manager">
+        <h2 id="home-manager">Grup Yöneticisi</h2>
+        <p>Davet bağlantısını paylaşın, üretici başvurularını yönetin ve teslim noktası ayarlarını düzenleyin.</p>
+      </section>
+    </div>
+
+    <p class="guide-links">
+      <a class="btn btn--secondary btn--small" href="/guide">Kullanım kılavuzu</a>
+    </p>
+  </div>
 {% endblock %}

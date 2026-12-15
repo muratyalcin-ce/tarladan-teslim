@@ -5,7 +5,8 @@
 {% block content %}
   {% set errors = field_errors | default({}) %}
   {% set vals = values | default({}) %}
-  <div class="auth">
+  <div class="page">
+    <p class="back-link"><a href="/harvest-lists/{{ list_id }}">Hasat listesine dön</a></p>
     <h1>Sipariş ver</h1>
 
     {% if error %}
@@ -16,18 +17,18 @@
 
     {# Kapanmış listede yalnız ileti gösterilir; form ve kalemler yok (FR-4.6.3). #}
     {% if not closed %}
-    <form class="auth-form" method="post" action="/harvest-lists/{{ list_id }}/order">
+    <form class="form order-form" method="post" action="/harvest-lists/{{ list_id }}/order">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
       {% for item in items %}
-        <fieldset id="order-item-{{ item.id }}" class="auth-form__fieldset">
+        <fieldset id="order-item-{{ item.id }}" class="order-item">
           <legend class="order-item__name">{{ item.name }}</legend>
-          <p>
-            Birim fiyat: <span class="order-item__price">{{ item.price_label }}</span>
-            · Birim: <span class="order-item__unit">{{ item.unit }}</span>
-            · Kalan: <span class="order-item__remaining">{{ item.quantity_available }}</span>
+          <p class="item-list__facts">
+            <span class="item-list__fact">Birim fiyat: <span class="order-item__price">{{ item.price_label }}</span></span>
+            <span class="item-list__fact">Birim: <span class="order-item__unit">{{ item.unit }}</span></span>
+            <span class="item-list__fact">Kalan: <span class="order-item__remaining">{{ item.quantity_available }}</span></span>
           </p>
-          <div class="auth-form__field">
+          <div class="field">
             <label for="{{ item.field }}">Miktar ({{ item.unit }})</label>
             <input
               id="{{ item.field }}"
@@ -46,10 +47,12 @@
         </fieldset>
       {% endfor %}
 
-      <p id="withdrawal-info">Ürünler çabuk bozulabilen gıda olduğu için cayma hakkı yoktur.</p>
+      <div class="notice notice--warning">
+        <p id="withdrawal-info">Ürünler çabuk bozulabilen gıda olduğu için cayma hakkı yoktur.</p>
+      </div>
 
-      <div class="auth-form__field">
-        <div class="auth-form__checkbox">
+      <div class="field">
+        <div class="checkbox">
           <input
             id="withdrawal_ack"
             name="withdrawal_ack"
@@ -66,7 +69,7 @@
       </div>
 
       {# Sunucunun hesapladığı toplam; miktar değişince htmx ile yenilenir (FR-4.6.6). #}
-      <p>Toplam: <span
+      <p class="order-total">Toplam: <span
         id="order-total"
         hx-get="/harvest-lists/{{ list_id }}/order/total"
         hx-trigger="input changed delay:200ms from:closest form"
