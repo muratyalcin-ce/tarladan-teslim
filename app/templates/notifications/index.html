@@ -3,37 +3,45 @@
 {% block title %}Bildirimler · {{ app_name }}{% endblock %}
 
 {% block content %}
-  <h1>Bildirimler</h1>
+  <div class="page">
+    <h1>Bildirimler</h1>
 
-  {# Yalnız oturumdaki kullanıcının bildirimleri, en yeni üstte (FR-4.8.23). #}
-  {% if notifications %}
-    <ul id="notifications-list">
-      {% for notification in notifications %}
-        <li id="notification-{{ notification.id }}">
-          <p>Siparişiniz teslim noktasına bırakıldı.</p>
-          <p>Teslim noktası: <span id="notification-{{ notification.id }}-pickup-point">{{ notification.pickup_point }}</span></p>
-          {# Kullanılan ya da süresi dolan kod kayıttan silinir (K-029); o zaman satır gösterilmez. #}
-          {% if notification.delivery_code %}
-            <p>Teslim kodu: <span id="notification-{{ notification.id }}-code">{{ notification.delivery_code }}</span></p>
-          {% endif %}
-          {% if notification.deadline_label %}
-            <p>Alma süresinin bitişi: <span id="notification-{{ notification.id }}-deadline">{{ notification.deadline_label }}</span></p>
-          {% endif %}
-          {# Alma süresinin bitişine 24 saat ve daha az kaldıysa (FR-4.9.23). #}
-          {% if notification.reminder_label %}
-            <p id="notification-{{ notification.id }}-reminder">{{ notification.reminder_label }}</p>
-          {% endif %}
-          <p>Durum: <span id="notification-{{ notification.id }}-status">{{ "Okundu" if notification.is_read else "Okunmadı" }}</span></p>
-          {% if not notification.is_read %}
-            <form method="post" action="/notifications/{{ notification.id }}/read">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <button type="submit">Okundu olarak işaretle</button>
-            </form>
-          {% endif %}
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p id="notifications-empty">{{ empty_message }}</p>
-  {% endif %}
+    {# Yalnız oturumdaki kullanıcının bildirimleri, en yeni üstte (FR-4.8.23). #}
+    {% if notifications %}
+      <ul id="notifications-list">
+        {% for notification in notifications %}
+          <li id="notification-{{ notification.id }}">
+            <div class="notification-card__body">
+              <p>Siparişiniz teslim noktasına bırakıldı.</p>
+              <p>Teslim noktası: <span id="notification-{{ notification.id }}-pickup-point">{{ notification.pickup_point }}</span></p>
+              {# Kullanılan ya da süresi dolan kod kayıttan silinir (K-029); o zaman satır gösterilmez. #}
+              {% if notification.delivery_code %}
+                <p>Teslim kodu: <span id="notification-{{ notification.id }}-code" class="notification-card__code">{{ notification.delivery_code }}</span></p>
+              {% endif %}
+              {% if notification.deadline_label %}
+                <p>Alma süresinin bitişi: <span id="notification-{{ notification.id }}-deadline">{{ notification.deadline_label }}</span></p>
+              {% endif %}
+              {# Alma süresinin bitişine 24 saat ve daha az kaldıysa (FR-4.9.23). #}
+              {% if notification.reminder_label %}
+                <p id="notification-{{ notification.id }}-reminder" class="notice notice--warning">{{ notification.reminder_label }}</p>
+              {% endif %}
+              <p>Durum: <span id="notification-{{ notification.id }}-status" class="badge{% if notification.is_read %} badge--muted{% endif %}">{{ "Okundu" if notification.is_read else "Okunmadı" }}</span></p>
+              {% if not notification.is_read %}
+                <div class="action-row">
+                  <form method="post" action="/notifications/{{ notification.id }}/read">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn--secondary btn--small">Okundu olarak işaretle</button>
+                  </form>
+                </div>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div id="notifications-empty" class="empty-state">
+        <p>{{ empty_message }}</p>
+      </div>
+    {% endif %}
+  </div>
 {% endblock %}

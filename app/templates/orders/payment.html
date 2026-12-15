@@ -3,26 +3,34 @@
 {% block title %}Ödeme · {{ app_name }}{% endblock %}
 
 {% block content %}
-  <h1>Ödeme</h1>
+  <div class="page">
+    <p class="back-link"><a href="/orders">Siparişlerime dön</a></p>
+    <h1>Ödeme</h1>
 
-  {# 409/403 durumunda yalnız ileti gösterilir; sipariş verisi ve form yok (FR-4.6.24, UC5 A10). #}
-  {% if error %}
-    <p id="payment-error" class="auth-form__error" role="alert">{{ error }}</p>
-  {% else %}
-    <ul id="payment-items">
-      {% for item in items %}
-        <li id="payment-item-{{ item.id }}">{{ item.name }}: {{ item.quantity }} {{ item.unit }}</li>
-      {% endfor %}
-    </ul>
+    {# 409/403 durumunda yalnız ileti gösterilir; sipariş verisi ve form yok (FR-4.6.24, UC5 A10). #}
+    {% if error %}
+      <div class="flash-stack">
+        <p id="payment-error" class="flash flash--error" role="alert">{{ error }}</p>
+      </div>
+    {% else %}
+      <div class="card">
+        <h2>Sipariş özeti</h2>
+        <ul id="payment-items" class="item-list">
+          {% for item in items %}
+            <li id="payment-item-{{ item.id }}">{{ item.name }}: {{ item.quantity }} {{ item.unit }}</li>
+          {% endfor %}
+        </ul>
 
-    <p>Toplam: <span id="payment-total">{{ total_label }}</span></p>
+        <p class="order-total">Toplam: <span id="payment-total">{{ total_label }}</span></p>
+      </div>
 
-    {# Simüle ödeme: kart numarası, güvenlik kodu gibi hiçbir ödeme alanı yok (FR-4.6.20). #}
-    <p id="payment-simulation">{{ simulation_message }}</p>
+      {# Simüle ödeme: kart numarası, güvenlik kodu gibi hiçbir ödeme alanı yok (FR-4.6.20). #}
+      <p id="payment-simulation" class="notice notice--info">{{ simulation_message }}</p>
 
-    <form method="post" action="/orders/{{ order_id }}/payment">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button type="submit">Ödemeyi tamamla</button>
-    </form>
-  {% endif %}
+      <form class="form payment-form" method="post" action="/orders/{{ order_id }}/payment">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit">Ödemeyi tamamla</button>
+      </form>
+    {% endif %}
+  </div>
 {% endblock %}

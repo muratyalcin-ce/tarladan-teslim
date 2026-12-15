@@ -7,6 +7,10 @@
     <p class="back-link"><a href="/groups/{{ group_id }}">Gruba dön</a></p>
     <h1>Hasat listeleri</h1>
 
+    {% if can_create %}
+      <p class="page-actions"><a class="btn" href="/groups/{{ group_id }}/harvest-lists/new">Hasat listesi aç</a></p>
+    {% endif %}
+
     {# Yalnız kullanıcının görmeye yetkili olduğu listeler gelir (FR-4.5.27).
        Dar ekranda tablo sığmazsa yalnız bu kutu kayar, sayfa kaymaz; tabindex klavyeyle kaydırmak için. #}
     {% if harvest_lists %}

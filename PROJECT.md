@@ -180,6 +180,7 @@ Arayüz metinleri Türkçe, kod ve URL yolları İngilizcedir. Aşağıdaki tabl
 | GET/POST | `/login` | herkes | `auth/login.html` | 30 günlük oturum |
 | POST | `/logout` | oturumlu | — | Çerezi temizler |
 | GET | `/kvkk` | herkes | `legal/kvkk.html` | Aydınlatma metni |
+| GET | `/guide` | herkes | `guide.html` | Uygulama içi kullanım kılavuzu |
 | GET/POST | `/groups/new` | oturumlu | `groups/new.html` | UC1 |
 | GET | `/groups/{group_id}` | üye | `groups/detail.html` | Grup ana sayfası |
 | GET/POST | `/groups/{group_id}/settings` | Grup Yöneticisi | `groups/settings.html` | Teslim günleri, süre |

@@ -5,6 +5,7 @@
 {% block content %}
   {% set errors = field_errors | default({}) %}
   <div class="page">
+    <p class="back-link"><a href="/groups/{{ group_id }}">Gruba dön</a></p>
     <h1>Hasat listesi</h1>
 
     {# Tek alan hatasında router aynı iletiyi error'a da koyar; o durumda ileti yalnız alanın altında gösterilir. #}
@@ -25,20 +26,22 @@
       <dd id="harvest-list-deadline">{{ order_deadline_label }}</dd>
     </dl>
 
-    {# Sipariş bağlantısı yalnız aktif Tüketiciye, yayında ve kapanmamış listede (FR-4.6.4). #}
-    {% if can_order %}
-    <p><a id="order-link" href="/harvest-lists/{{ list_id }}/order">Sipariş ver</a></p>
-    {% endif %}
+    <div class="action-row">
+      {# Sipariş bağlantısı yalnız aktif Tüketiciye, yayında ve kapanmamış listede (FR-4.6.4). #}
+      {% if can_order %}
+      <a id="order-link" href="/harvest-lists/{{ list_id }}/order" class="btn">Sipariş ver</a>
+      {% endif %}
 
-    {# Toplama listesi bağlantısı yalnız listenin sahibi Üreticiye (FR-4.7.1). #}
-    {% if can_view_collection %}
-    <p><a id="collection-link" href="/harvest-lists/{{ list_id }}/collection">Toplama listesi</a></p>
-    {% endif %}
+      {# Toplama listesi bağlantısı yalnız listenin sahibi Üreticiye (FR-4.7.1). #}
+      {% if can_view_collection %}
+      <a id="collection-link" href="/harvest-lists/{{ list_id }}/collection" class="btn btn--secondary">Toplama listesi</a>
+      {% endif %}
 
-    {# Teslim listesi bağlantısı yalnız listenin sahibi Üreticiye (FR-4.8.1). #}
-    {% if can_view_delivery %}
-    <p><a id="delivery-link" href="/harvest-lists/{{ list_id }}/delivery">Teslim listesi</a></p>
-    {% endif %}
+      {# Teslim listesi bağlantısı yalnız listenin sahibi Üreticiye (FR-4.8.1). #}
+      {% if can_view_delivery %}
+      <a id="delivery-link" href="/harvest-lists/{{ list_id }}/delivery" class="btn btn--secondary">Teslim listesi</a>
+      {% endif %}
+    </div>
 
     {# Düzenleme formları yalnız liste sahibine ve liste taslakken gösterilir (FR-4.5.22). #}
     {% if can_edit %}
