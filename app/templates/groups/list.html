@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Gruplarım · {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <h1>Gruplarım</h1>
+
+    <div class="action-row">
+      <a class="btn" href="/groups/new">Grup oluştur</a>
+    </div>
+
+    {% if groups %}
+      <ul id="groups-list" class="group-list">
+        {% for group in groups %}
+          <li class="card">
+            <h2><a href="/groups/{{ group.group_id }}">{{ group.name }}</a></h2>
+            <p class="muted">Rolünüz: {{ group.role_label }}</p>
+            <p>Teslim noktası: {{ group.pickup_point }}</p>
+            <p>Alma süresi: {{ group.pickup_window_days }} gün</p>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div id="groups-empty" class="empty-state">
+        <p>Henüz bir grubunuz yok. Yeni bir grup oluşturun ya da davet bağlantısıyla bir gruba katılın.</p>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

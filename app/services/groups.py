@@ -110,6 +110,36 @@ async def get_group_with_pickup_days(
     return result.scalar_one_or_none()
 
 
+async def list_user_groups(db: AsyncSession, *, user_id: int) -> list[dict]:
+    """Return the active groups of a user, with role and pickup details."""
+    result = await db.execute(
+        select(
+            Group.id,
+            Group.name,
+            Group.pickup_point,
+            Group.pickup_window_days,
+            Membership.role,
+        )
+        .join(Membership, Membership.group_id == Group.id)
+        .where(
+            Membership.user_id == user_id,
+            Membership.status == STATUS_ACTIVE,
+        )
+        .order_by(Group.name, Group.id)
+    )
+    return [
+        {
+            "group_id": row.id,
+            "name": row.name,
+            "pickup_point": row.pickup_point,
+            "pickup_window_days": row.pickup_window_days,
+            "role": row.role,
+            "role_label": get_role_label(row.role),
+        }
+        for row in result.all()
+    ]
+
+
 def parse_preserved_pickup_days(raw_pickup_days: Sequence[str] | None) -> list[int]:
     """Extract valid, deduplicated ISO weekday integers for form preservation."""
     preserved: list[int] = []
