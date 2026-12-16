@@ -127,6 +127,7 @@ async def test_group_detail_shows_manager_info_invite_and_settings_link(async_cl
     assert "Grup Yöneticisi" in response.text
     assert "Davet bağlantısı" in response.text
     assert f"http://testserver/join/{group.invite_code}" in response.text
+    assert f'href="/groups/{group.id}/applications"' in response.text
     assert f'href="/groups/{group.id}/settings"' in response.text
 
 
@@ -170,6 +171,7 @@ async def test_group_detail_hides_manager_links_from_non_manager_members(
     assert "Bahçelievler Grubu" in response.text
     assert "Pazartesi, Perşembe" in response.text
     assert expected_label in response.text
+    assert f'href="/groups/{group.id}/applications"' not in response.text
     assert f'href="/groups/{group.id}/settings"' not in response.text
     assert build_invite_path(group.invite_code) not in response.text
     assert group.invite_code not in response.text

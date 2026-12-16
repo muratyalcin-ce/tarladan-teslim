@@ -27,6 +27,7 @@
       <a class="btn btn--secondary" href="/groups/{{ group_id }}/harvest-lists">Hasat listeleri</a>
 
       {% if is_manager %}
+        <a id="applications-link" href="/groups/{{ group_id }}/applications" class="btn btn--secondary">Başvurular</a>
         <a class="btn btn--secondary" href="/groups/{{ group_id }}/settings">Grup ayarları</a>
         <a id="uncollected-link" href="/groups/{{ group_id }}/uncollected" class="btn btn--secondary">Alınmadı siparişler</a>
       {% endif %}
