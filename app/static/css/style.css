@@ -1594,3 +1594,180 @@ h1 {
 .page > .guide-section {
   margin-top: 0;
 }
+
+/* Motion and HTMX feedback. All motion is opt-in for users without a
+   reduce-motion preference. */
+
+.btn:disabled,
+button:disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --motion-fast: 140ms;
+    --motion-base: 220ms;
+    --ease-standard: cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .btn,
+  .hello-form button,
+  .auth-form button,
+  .auth-form .password-toggle,
+  .order-form > button[type="submit"],
+  .payment-form > button[type="submit"],
+  .site-nav a,
+  .brand,
+  .site-footer a,
+  .data-table a,
+  .back-link a,
+  .group-list h2 a,
+  .user-menu__trigger,
+  .user-menu__item {
+    transition:
+      color var(--motion-fast) var(--ease-standard),
+      background-color var(--motion-fast) var(--ease-standard),
+      border-color var(--motion-fast) var(--ease-standard),
+      box-shadow var(--motion-fast) var(--ease-standard),
+      transform var(--motion-fast) var(--ease-standard);
+  }
+
+  .btn:active,
+  .hello-form button:active,
+  .auth-form button:active,
+  .order-form > button[type="submit"]:active,
+  .payment-form > button[type="submit"]:active {
+    transform: translateY(1px);
+  }
+
+  .field input,
+  .field select,
+  .auth-form input,
+  .hello-form input,
+  .password-field {
+    transition:
+      border-color var(--motion-fast) var(--ease-standard),
+      background-color var(--motion-fast) var(--ease-standard),
+      box-shadow var(--motion-fast) var(--ease-standard);
+  }
+
+  .user-menu__chevron {
+    transition: transform var(--motion-fast) var(--ease-standard);
+  }
+
+  .user-menu[open] .user-menu__panel {
+    transform-origin: top right;
+    animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  }
+
+  .page,
+  .auth {
+    animation: page-in var(--motion-base) var(--ease-standard) both;
+  }
+
+  .flash,
+  .notice {
+    animation: rise-in var(--motion-base) var(--ease-standard) both;
+  }
+
+  .home-roles .card,
+  .guide-section,
+  .group-list > li,
+  #orders-list > li,
+  #notifications-list > li,
+  #delivery-list > li,
+  #uncollected-list > li {
+    transition:
+      border-color var(--motion-base) var(--ease-standard),
+      box-shadow var(--motion-base) var(--ease-standard),
+      transform var(--motion-base) var(--ease-standard);
+  }
+
+  .home-roles .card:hover,
+  .guide-section:hover,
+  .group-list > li:hover,
+  #orders-list > li:hover,
+  #notifications-list > li:hover,
+  #delivery-list > li:hover,
+  #uncollected-list > li:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0.55rem 1.35rem rgb(0 0 0 / 8%);
+    transform: translateY(-1px);
+  }
+
+  .htmx-request {
+    cursor: progress;
+  }
+
+  .htmx-request .btn,
+  .htmx-request button,
+  .btn.htmx-request,
+  button.htmx-request,
+  .user-menu__item.htmx-request {
+    opacity: 0.72;
+  }
+
+  .ui-swapped {
+    animation: swap-in var(--motion-base) var(--ease-standard) both;
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes swap-in {
+  from {
+    opacity: 0.55;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
