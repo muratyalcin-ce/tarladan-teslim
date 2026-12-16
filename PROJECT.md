@@ -182,6 +182,7 @@ Arayüz metinleri Türkçe, kod ve URL yolları İngilizcedir. Aşağıdaki tabl
 | GET | `/kvkk` | herkes | `legal/kvkk.html` | Aydınlatma metni |
 | GET | `/guide` | herkes | `guide.html` | Uygulama içi kullanım kılavuzu |
 | GET/POST | `/groups/new` | oturumlu | `groups/new.html` | UC1 |
+| GET | `/groups` | oturumlu | `groups/list.html` | Kullanıcının aktif grupları |
 | GET | `/groups/{group_id}` | üye | `groups/detail.html` | Grup ana sayfası |
 | GET/POST | `/groups/{group_id}/settings` | Grup Yöneticisi | `groups/settings.html` | Teslim günleri, süre |
 | GET | `/join/{invite_code}` | herkes | `groups/join.html` | Girişe yönlendirebilir; onay bekleyen üyelik durumu da burada gösterilir (K-042) |

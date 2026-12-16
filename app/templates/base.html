@@ -60,6 +60,7 @@
                   <button type="button" class="user-menu__item" aria-disabled="true">
                     Profilim <span class="badge">yakında</span>
                   </button>
+                  <a class="user-menu__item" href="/groups"{% if request.url.path == "/groups" %} aria-current="page"{% endif %}>Gruplarım</a>
                   <a class="user-menu__item" href="/orders"{% if request.url.path == "/orders" %} aria-current="page"{% endif %}>Siparişlerim</a>
                   <a class="user-menu__item" href="/pickup"{% if request.url.path == "/pickup" %} aria-current="page"{% endif %}>Teslim noktası</a>
                   <a class="user-menu__item" href="/notifications"{% if request.url.path == "/notifications" %} aria-current="page"{% endif %}>
