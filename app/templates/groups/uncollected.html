@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}Alınmadı Siparişler · {{ app_name }}{% endblock %}
+{% block title %}Alınmayan Siparişler · {{ app_name }}{% endblock %}
 
 {% block content %}
   <div class="page">
     <p class="back-link"><a href="/groups/{{ group_id }}">Gruba dön</a></p>
-    <h1>Alınmadı siparişler</h1>
+    <h1>Alınmayan Siparişler</h1>
 
     {# Alma süresi dolmuş, teslim edilmemiş siparişler; en eski bitiş üstte (FR-4.9.25). Teslim kodu gösterilmez (FR-4.8.17). #}
     {% if orders %}
