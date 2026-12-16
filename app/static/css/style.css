@@ -13,6 +13,8 @@
   --danger-bg: #fbeae6;
   --success: #2f6f4f;
   --success-bg: #e8f3ec;
+  --warning: #8a5a12;
+  --warning-bg: #fbf1dc;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -42,6 +44,8 @@
     --danger-bg: #3a211d;
     --success: #8fd3ab;
     --success-bg: #1d3327;
+    --warning: #f0c36a;
+    --warning-bg: #3a2f1d;
   }
 }
 
@@ -1779,4 +1783,101 @@ button:disabled {
 
 .application-row__actions form {
   margin: 0;
+}
+
+
+/* Home hero, role icons and status badges */
+
+.hero {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  background: linear-gradient(135deg, var(--surface), var(--bg));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.hero::after {
+  position: absolute;
+  right: -4rem;
+  bottom: -5rem;
+  width: 15rem;
+  height: 15rem;
+  content: "";
+  background: radial-gradient(circle, rgb(47 111 79 / 14%), transparent 68%);
+  pointer-events: none;
+}
+
+.hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+.hero__eyebrow {
+  margin: 0 0 0.5rem;
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hero .lede {
+  margin-bottom: var(--space-4);
+}
+
+.hero .action-row {
+  margin-top: 0;
+}
+
+.role-card {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+}
+
+.role-card__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--accent);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+}
+
+.role-card__icon svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.badge--warning {
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-color: transparent;
+}
+
+.badge--success::before,
+.badge--danger::before,
+.badge--warning::before,
+.badge--muted::before {
+  display: inline-block;
+  width: 0.42rem;
+  height: 0.42rem;
+  margin-right: 0.35rem;
+  content: "";
+  background: currentColor;
+  border-radius: 50%;
+  vertical-align: 0.08em;
+}
+
+.badge--muted::before {
+  background: var(--muted);
+}
+
+@media (prefers-color-scheme: dark) {
+  .hero::after {
+    background: radial-gradient(circle, rgb(109 187 144 / 14%), transparent 68%);
+  }
 }
