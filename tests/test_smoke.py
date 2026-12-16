@@ -46,3 +46,11 @@ def test_logo_assets_are_served(client):
 
         assert response.status_code == 200
         assert "image/svg+xml" in response.headers["content-type"]
+
+
+def test_ui_script_is_served(client):
+    response = client.get("/static/js/ui.js")
+
+    assert response.status_code == 200
+    assert "javascript" in response.headers["content-type"]
+    assert "data-copy-target" in response.text
