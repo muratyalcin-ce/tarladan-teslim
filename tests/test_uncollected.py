@@ -114,7 +114,7 @@ async def test_row_content(async_client, db_session, fixed_now):
     page = await async_client.get(uncollected_url(data["group_id"]))
 
     assert page.status_code == 200
-    assert "<h1>Alınmadı siparişler</h1>" in page.text
+    assert "<h1>Alınmayan Siparişler</h1>" in page.text
     assert has_id(page.text, "uncollected-list")
     assert not has_id(page.text, "uncollected-empty")
     prefix = f"uncollected-order-{order_id}"
