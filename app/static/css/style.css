@@ -1416,3 +1416,41 @@ a.user-menu__item {
   color: var(--muted);
   font-size: 0.925rem;
 }
+
+.group-list {
+  display: grid;
+  gap: 1rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group-list > li {
+  padding: 1rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.group-list h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.15rem;
+}
+
+.group-list h2 a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.group-list h2 a:hover,
+.group-list h2 a:focus-visible {
+  text-decoration: underline;
+}
+
+.group-list p {
+  margin: 0.2rem 0;
+}
+
+.group-list .muted {
+  color: var(--muted);
+}

@@ -27,6 +27,7 @@ from app.services.groups import (
     format_pickup_day_labels,
     get_group_with_pickup_days,
     get_role_label,
+    list_user_groups,
     parse_preserved_pickup_days,
     update_group_settings,
 )
@@ -37,6 +38,21 @@ from app.templating import render
 router = APIRouter()
 
 SUMMARY_VALIDATION_ERROR = "Lütfen formdaki hatalı alanları kontrol edip tekrar deneyin."
+
+
+@router.get("/groups", response_class=HTMLResponse)
+async def user_groups_page(
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_session)],
+    current_user: Annotated[User, Depends(require_user)],
+):
+    """List the active groups of the logged-in user."""
+    return render(
+        request,
+        "groups/list.html",
+        {"groups": await list_user_groups(db, user_id=current_user.id)},
+        headers=NO_STORE_HEADERS,
+    )
 
 
 @router.get("/groups/new", response_class=HTMLResponse)
