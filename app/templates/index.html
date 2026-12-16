@@ -4,35 +4,59 @@
 
 {% block content %}
   <div class="page">
-    <h1>Üreticiden tüketiciye, aracısız.</h1>
-    <p class="lede">
-      Tarladan Teslim, küçük üreticilerin ürünlerini yakın çevrelerindeki
-      tüketicilere haftalık ön siparişle ulaştırdığı yerel gıda platformudur.
-    </p>
+    <section class="hero" aria-labelledby="home-title">
+      <p class="hero__eyebrow">Yerel gıda · haftalık ön sipariş</p>
+      <h1 id="home-title">Üreticiden tüketiciye, aracısız.</h1>
+      <p class="lede">
+        Tarladan Teslim, küçük üreticilerin ürünlerini yakın çevrelerindeki
+        tüketicilere haftalık ön siparişle ulaştırdığı yerel gıda platformudur.
+      </p>
 
-    <div class="action-row">
-      {% if current_user %}
-        <a class="btn" href="/groups">Gruplarım</a>
-        <a class="btn btn--secondary" href="/groups/new">Grup oluştur</a>
-        <a class="btn btn--secondary" href="/orders">Siparişlerim</a>
-        <a class="btn btn--secondary" href="/notifications">Bildirimler</a>
-        <a class="btn btn--secondary" href="/pickup">Teslim noktası</a>
-      {% else %}
-        <a class="btn" href="/login">Giriş yap</a>
-        <a class="btn btn--secondary" href="/register">Kayıt ol</a>
-      {% endif %}
-    </div>
+      <div class="action-row">
+        {% if current_user %}
+          <a class="btn" href="/groups">Gruplarım</a>
+          <a class="btn btn--secondary" href="/groups/new">Grup oluştur</a>
+          <a class="btn btn--secondary" href="/orders">Siparişlerim</a>
+          <a class="btn btn--secondary" href="/notifications">Bildirimler</a>
+          <a class="btn btn--secondary" href="/pickup">Teslim noktası</a>
+        {% else %}
+          <a class="btn" href="/login">Giriş yap</a>
+          <a class="btn btn--secondary" href="/register">Kayıt ol</a>
+        {% endif %}
+      </div>
+    </section>
 
     <div class="home-roles">
-      <section class="card" aria-labelledby="home-consumer">
+      <section class="card role-card" aria-labelledby="home-consumer">
+        <span class="role-card__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 10h16l-1.4 9.5a1.5 1.5 0 0 1-1.5 1.3H6.9a1.5 1.5 0 0 1-1.5-1.3L4 10Z"/>
+            <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+            <path d="M9 14.5h6"/>
+          </svg>
+        </span>
         <h2 id="home-consumer">Tüketici</h2>
         <p>Grup davetiyle katılın, açık hasat listesinden sipariş verin ve teslim kodunuzla ürününüzü teslim alın.</p>
       </section>
-      <section class="card" aria-labelledby="home-producer">
+      <section class="card role-card" aria-labelledby="home-producer">
+        <span class="role-card__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 21V11"/>
+            <path d="M12 13c-4.2 0-7-2.1-7-5.5C8.2 7.5 12 9.6 12 13Z"/>
+            <path d="M12 16c4.2 0 7-2.1 7-5.5C15.8 10.5 12 12.6 12 16Z"/>
+          </svg>
+        </span>
         <h2 id="home-producer">Üretici</h2>
         <p>Hasat listenizi oluşturup yayınlayın; toplama ve teslim listelerini haftalık döngüde takip edin.</p>
       </section>
-      <section class="card" aria-labelledby="home-manager">
+      <section class="card role-card" aria-labelledby="home-manager">
+        <span class="role-card__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="9" cy="8" r="3"/>
+            <path d="M3.5 20a5.5 5.5 0 0 1 11 0"/>
+            <path d="M16.5 8.5v4M14.5 10.5h4"/>
+          </svg>
+        </span>
         <h2 id="home-manager">Grup Yöneticisi</h2>
         <p>Davet bağlantısını paylaşın, üretici başvurularını yönetin ve teslim noktası ayarlarını düzenleyin.</p>
       </section>
