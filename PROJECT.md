@@ -192,7 +192,7 @@ Arayüz metinleri Türkçe, kod ve URL yolları İngilizcedir. Aşağıdaki tabl
 | POST | `/groups/{group_id}/applications/{membership_id}/reject` | Grup Yöneticisi | `partials/application_row.html` | UC3 |
 | GET | `/groups/{group_id}/harvest-lists` | üye | `harvest_lists/list.html` | UC4 listesi |
 | GET/POST | `/groups/{group_id}/harvest-lists/new` | Üretici | `harvest_lists/new.html` | UC4 |
-| GET | `/groups/{group_id}/uncollected` | Grup Yöneticisi | `groups/uncollected.html` | Alınmadı siparişler (FR-4.9.25) |
+| GET | `/groups/{group_id}/uncollected` | Grup Yöneticisi | `groups/uncollected.html` | Alınmayan Siparişler (FR-4.9.25) |
 | POST | `/harvest-lists/{list_id}/items` | Üretici (sahip) | `partials/harvest_items.html` | htmx kalem ekleme (yalnızca taslak, K-025) |
 | POST | `/harvest-lists/{list_id}/items/{item_id}/delete` | Üretici (sahip) | `partials/harvest_items.html` | htmx kalem silme (yalnızca taslak, K-025) |
 | POST | `/harvest-lists/{list_id}/deadline` | Üretici (sahip) | `harvest_lists/detail.html` | Taslakta son sipariş zamanını güncelle (FR-4.5.9) |
@@ -234,7 +234,7 @@ Her form POST'u CSRF korumalıdır; htmx parçaları yalnızca yetkili kullanıc
 - İş kuralları ya da kararlarla çelişen bir istek gelirse uygulamadan önce çelişkiyi söyle.
 
 ## Kararlar (yeni karar EN ÜSTE eklenecektir, eski kararlar silinmez, "yerine geçti" diye işaretlenmesi gerekir)
-- K-043 - 13.12.2026 - Bildirim kaydı `order_id` ve geçerli olduğu sürece düz `delivery_code` ile tutulur; ayrı tür/mesaj/payload alanı yoktur. Yönetici kalem kaldırma yolu `POST /harvest-lists/{list_id}/items/{item_id}/remove`, Alınmadı sayfası `GET /groups/{group_id}/uncollected`, canlı sipariş toplamı `GET /harvest-lists/{list_id}/order/total` yolundadır.
+- K-043 - 13.12.2026 - Bildirim kaydı `order_id` ve geçerli olduğu sürece düz `delivery_code` ile tutulur; ayrı tür/mesaj/payload alanı yoktur. Yönetici kalem kaldırma yolu `POST /harvest-lists/{list_id}/items/{item_id}/remove`, Alınmayan Siparişler sayfası `GET /groups/{group_id}/uncollected`, canlı sipariş toplamı `GET /harvest-lists/{list_id}/order/total` yolundadır.
 - K-042 - 05.12.2026 - UC2 "onay bekleyen üyelik sayfası" ayrı bir yol değildir, /join/{invite_code} bu işi görür. Üretici başvurudan sonra buraya yönlendirilir, sayfa grup adını ve üyeliğin güncel durumunu gösterir.
 - K-041 - 05.12.2026 - PR'lar varsayılan olarak "Rebase and merge" ile birleştirilir (düz geçmiş, merge commit yok). Dala main merge edilmişse "Squash and merge". (#18 bu karardan önce merge commit ile birleşti.)
 - K-040 - 05.12.2026 - Giriş sonrası yönlendirme (next): yalnızca tek "/" ile başlayan iç yol kabul edilir ("//" ile başlayan ya da şema içeren reddedilir); güvensizse "/". Oturumsuz POST isteğinde /login yönlendirmesine next eklenmez. (K-039 önerildi, #20 birleşince geçersiz kaldı; yazılmadı.)

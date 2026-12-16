@@ -128,6 +128,7 @@ async def test_group_detail_shows_manager_info_invite_and_settings_link(async_cl
     assert "Davet bağlantısı" in response.text
     assert f"http://testserver/join/{group.invite_code}" in response.text
     assert f'href="/groups/{group.id}/applications"' in response.text
+    assert "Alınmayan Siparişler" in response.text
     assert f'href="/groups/{group.id}/settings"' in response.text
 
 
