@@ -4,7 +4,7 @@
 
 {% block content %}
   {% set errors = field_errors | default({}) %}
-  <div class="auth">
+  <div class="page">
     <h1>Gruba katıl</h1>
 
     {# Router aynı iletiyi error'a da koyar; alan hatasıysa ileti yalnız alanın altında gösterilir. #}
@@ -15,21 +15,20 @@
     {% endif %}
 
     {% if invite_invalid %}
-      <p class="auth__switch"><a href="/">Ana sayfaya dön</a></p>
+      <p class="back-link"><a href="/">Ana sayfaya dön</a></p>
     {% else %}
       <p class="lede">{{ group_name }}</p>
 
-      <dl>
+      <dl class="meta-list">
         <dt>Teslim noktası</dt>
         <dd>{{ pickup_point }}</dd>
       </dl>
 
       {% if not current_user %}
         <p>Gruba katılmak için giriş yapın ya da yeni hesap oluşturun.</p>
-        <p class="auth__switch">
-          <a href="/login?next={{ next_url | urlencode }}">Giriş yap</a>
-          ·
-          <a href="/register?next={{ next_url | urlencode }}">Kayıt ol</a>
+        <p class="action-row">
+          <a class="btn" href="/login?next={{ next_url | urlencode }}">Giriş yap</a>
+          <a class="btn btn--secondary" href="/register?next={{ next_url | urlencode }}">Kayıt ol</a>
         </p>
       {% elif membership_status == 'pending' %}
         <div class="flash-stack">
@@ -37,9 +36,9 @@
             Üretici başvurunuz alındı; Grup Yöneticisinin onayı bekleniyor.
           </p>
         </div>
-        <p class="auth__switch"><a href="/">Ana sayfaya dön</a></p>
+        <p class="back-link"><a href="/">Ana sayfaya dön</a></p>
       {% elif membership_status == 'active' %}
-        <p class="auth__switch"><a href="/groups/{{ group_id }}">Gruba git</a></p>
+        <p class="action-row"><a class="btn" href="/groups/{{ group_id }}">Gruba git</a></p>
       {% else %}
         {% if membership_status == 'rejected' %}
           <div class="flash-stack">
@@ -48,7 +47,7 @@
             </p>
           </div>
         {% endif %}
-        <form class="auth-form" method="post" action="/join/{{ invite_code }}">
+        <form class="form" method="post" action="/join/{{ invite_code }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
           <fieldset
@@ -71,7 +70,7 @@
               </div>
             {% endfor %}
             <p id="role-help" class="auth-form__hint">
-              Tüketici olarak doğrudan katılırsınız; üretici başvurusu Grup Yöneticisi onayına tabidir.
+              Tüketici olarak doğrudan katılırsınız; üretici başvurusu Grup Yöneticisinin onayına tabidir.
             </p>
             {% if errors.get('role') %}
               <p id="role-error" class="auth-form__error">{{ errors['role'] }}</p>

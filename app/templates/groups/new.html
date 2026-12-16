@@ -5,7 +5,7 @@
 {% block content %}
   {% set errors = field_errors | default({}) %}
   {% set selected_days = pickup_days_value | default([]) %}
-  <div class="auth">
+  <div class="page">
     <p class="back-link"><a href="/groups">Gruplarıma dön</a></p>
     <h1>Grup oluştur</h1>
     <p class="lede">Grubunuzun adını, teslim noktasını, haftalık teslim günlerini ve alma süresini belirleyin.</p>
@@ -17,10 +17,10 @@
       </div>
     {% endif %}
 
-    <form class="auth-form" method="post" action="/groups/new">
+    <form class="form" method="post" action="/groups/new">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-      <div class="auth-form__field">
+      <div class="field">
         <label for="name">Grup adı</label>
         <input id="name" name="name" type="text" maxlength="120" required
           autocomplete="off"
@@ -32,7 +32,7 @@
         {% endif %}
       </div>
 
-      <div class="auth-form__field">
+      <div class="field">
         <label for="pickup_point">Teslim noktası</label>
         <input id="pickup_point" name="pickup_point" type="text" maxlength="255" required
           value="{{ pickup_point_value | default('') }}"
@@ -62,7 +62,7 @@
         {% endif %}
       </fieldset>
 
-      <div class="auth-form__field">
+      <div class="field">
         <label for="pickup_window_days">Alma süresi (gün)</label>
         <input
           id="pickup_window_days"
