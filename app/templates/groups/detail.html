@@ -19,7 +19,16 @@
 
       {% if is_manager and invite_url %}
         <dt>Davet bağlantısı</dt>
-        <dd><code class="invite-link">{{ invite_url }}</code></dd>
+        <dd class="invite-copy">
+          <code id="invite-url" class="invite-link">{{ invite_url }}</code>
+          <button
+            type="button"
+            class="btn btn--secondary btn--small"
+            data-copy-target="invite-url"
+            data-copy-status="invite-copy-status"
+          >Bağlantıyı kopyala</button>
+          <span id="invite-copy-status" class="copy-status" role="status" aria-live="polite"></span>
+        </dd>
       {% endif %}
     </dl>
 
