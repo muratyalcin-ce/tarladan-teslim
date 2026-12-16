@@ -14,7 +14,6 @@
     {% if application.status == 'pending' %}
       <div class="application-row__actions">
         <form
-          class="auth-form"
           method="post"
           action="/groups/{{ application.group_id }}/applications/{{ application.membership_id }}/approve"
           hx-post="/groups/{{ application.group_id }}/applications/{{ application.membership_id }}/approve"
@@ -22,11 +21,10 @@
           hx-swap="outerHTML"
         >
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button type="submit">Onayla</button>
+          <button type="submit" class="btn btn--small">Onayla</button>
         </form>
 
         <form
-          class="auth-form"
           method="post"
           action="/groups/{{ application.group_id }}/applications/{{ application.membership_id }}/reject"
           hx-post="/groups/{{ application.group_id }}/applications/{{ application.membership_id }}/reject"
@@ -34,7 +32,7 @@
           hx-swap="outerHTML"
         >
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button type="submit" class="application-row__reject">Reddet</button>
+          <button type="submit" class="btn btn--secondary btn--small application-row__reject">Reddet</button>
         </form>
       </div>
     {% elif application.status == 'active' %}

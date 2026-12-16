@@ -3,7 +3,8 @@
 {% block title %}Üretici Başvuruları · {{ app_name }}{% endblock %}
 
 {% block content %}
-  <div class="auth">
+  <div class="page">
+    <p class="back-link"><a href="/groups/{{ group_id }}">Gruba dön</a></p>
     <h1>Üretici başvuruları</h1>
     {% if group_name %}
       <p class="lede">{{ group_name }}</p>
@@ -22,9 +23,9 @@
         {% endfor %}
       </ul>
     {% else %}
-      <p>Bekleyen üretici başvurusu yok.</p>
+      <div class="empty-state">
+        <p>Bekleyen üretici başvurusu yok.</p>
+      </div>
     {% endif %}
-
-    <p class="auth__switch"><a href="/groups/{{ group_id }}">Gruba dön</a></p>
   </div>
 {% endblock %}
