@@ -5,7 +5,8 @@
 {% block content %}
   {% set errors = field_errors | default({}) %}
   {% set selected_days = pickup_days_value | default([]) %}
-  <div class="auth">
+  <div class="page">
+    <p class="back-link"><a href="/groups/{{ group_id }}">Gruba dön</a></p>
     <h1>Grup ayarları</h1>
     <p class="lede">{{ group_name }}</p>
 
@@ -16,7 +17,7 @@
       </div>
     {% endif %}
 
-    <form class="auth-form" method="post" action="/groups/{{ group_id }}/settings">
+    <form class="form" method="post" action="/groups/{{ group_id }}/settings">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
       <fieldset
@@ -44,7 +45,7 @@
         {% endif %}
       </fieldset>
 
-      <div class="auth-form__field">
+      <div class="field">
         <label for="pickup_window_days">Alma süresi (gün)</label>
         <input
           id="pickup_window_days"
@@ -65,7 +66,5 @@
 
       <button type="submit">Değişiklikleri kaydet</button>
     </form>
-
-    <p class="auth__switch"><a href="/groups/{{ group_id }}">Gruba dön</a></p>
   </div>
 {% endblock %}
