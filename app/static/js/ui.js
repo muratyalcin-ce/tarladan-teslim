@@ -4,6 +4,25 @@
   const prefersReducedMotion = () =>
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  const setBusy = (element, busy) => {
+    if (!(element instanceof Element)) {
+      return;
+    }
+    if (busy) {
+      element.setAttribute("aria-busy", "true");
+    } else {
+      element.removeAttribute("aria-busy");
+    }
+  };
+
+  document.addEventListener("htmx:beforeRequest", (event) => {
+    setBusy(event.detail && event.detail.elt, true);
+  });
+
+  document.addEventListener("htmx:afterRequest", (event) => {
+    setBusy(event.detail && event.detail.elt, false);
+  });
+
   document.addEventListener("htmx:afterSwap", (event) => {
     if (prefersReducedMotion()) {
       return;
@@ -23,9 +42,59 @@
     );
   });
 
+  const showCopyStatus = (status, message) => {
+    if (!status) {
+      return;
+    }
+    status.textContent = message;
+  };
+
   document.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+
+    const copyButton = target.closest("[data-copy-target]");
+    if (copyButton) {
+      const source = document.getElementById(copyButton.dataset.copyTarget);
+      if (!source) {
+        return;
+      }
+      const text = source.textContent.trim();
+      const status = document.getElementById(copyButton.dataset.copyStatus);
+      const copied = () => showCopyStatus(status, "Davet bağlantısı kopyalandı.");
+      const failed = () =>
+        showCopyStatus(status, "Bağlantı kopyalanamadı; bağlantıyı elle seçebilirsiniz.");
+
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(copied).catch(failed);
+      } else {
+        const area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        let ok = false;
+        try {
+          ok = document.execCommand("copy");
+        } catch {
+          ok = false;
+        }
+        area.remove();
+        if (ok) {
+          copied();
+        } else {
+          failed();
+        }
+      }
+      return;
+    }
+
     const openMenu = document.querySelector(".user-menu[open]");
-    if (openMenu && event.target instanceof Node && !openMenu.contains(event.target)) {
+    if (openMenu && !openMenu.contains(target)) {
       openMenu.removeAttribute("open");
     }
   });
