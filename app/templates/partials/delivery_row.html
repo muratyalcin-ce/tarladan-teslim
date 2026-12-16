@@ -15,7 +15,7 @@
       {% endfor %}
     </ul>
     <p>Toplam: <span id="delivery-order-{{ row_id }}-total">{{ order.total_label }}</span></p>
-    <p>Durum: <span id="delivery-order-{{ row_id }}-status" class="badge{% if order.status_label in ('Teslim edildi', 'Ödendi') %} badge--success{% elif order.status_label in ('Alınmadı', 'İptal edildi') %} badge--danger{% endif %}">{{ order.status_label }}</span></p>
+    <p>Durum: <span id="delivery-order-{{ row_id }}-status" class="badge{% if order.status_label in ('Teslim edildi', 'Ödendi') %} badge--success{% elif order.status_label == 'Teslimata hazır' %} badge--warning{% elif order.status_label in ('Alınmadı', 'İptal edildi') %} badge--danger{% endif %}">{{ order.status_label }}</span></p>
 
     {# Düğme yalnız ödendi durumunda (FR-4.8.6). #}
     {% if order.can_mark_ready %}

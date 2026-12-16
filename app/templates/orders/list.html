@@ -10,7 +10,7 @@
     {% if orders %}
       <ul id="orders-list">
         {% for order in orders %}
-          {% set status_class = 'badge badge--success' if order.status_label in ('Ödendi', 'Teslimata hazır', 'Teslim edildi') else ('badge badge--danger' if order.status_label in ('İptal edildi', 'Alınmadı') else 'badge') %}
+          {% set status_class = 'badge badge--success' if order.status_label in ('Ödendi', 'Teslim edildi') else ('badge badge--warning' if order.status_label in ('Ödeme bekliyor', 'Teslimata hazır') else ('badge badge--danger' if order.status_label in ('İptal edildi', 'Alınmadı') else 'badge')) %}
           <li id="order-{{ order.id }}">
             <ul>
               {% for item in order.lines %}
