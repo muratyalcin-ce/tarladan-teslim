@@ -1926,3 +1926,84 @@ button:disabled {
     transform: rotate(360deg);
   }
 }
+
+/* Pickup screen and print-friendly lists */
+
+.pickup-form {
+  max-width: 28rem;
+}
+
+.pickup-code {
+  text-align: center;
+}
+
+#pickup-result {
+  max-width: 28rem;
+}
+
+#collection-table thead th {
+  background: var(--surface);
+}
+
+#collection-table tbody tr:nth-child(even) td {
+  background: var(--bg);
+}
+
+#collection-table th:last-child,
+#collection-table td:last-child {
+  text-align: right;
+}
+
+@media (max-width: 40rem) {
+  .pickup-form,
+  #pickup-result {
+    max-width: none;
+  }
+}
+
+@media print {
+  body {
+    color: #000;
+    background: #fff;
+  }
+
+  .site-header,
+  .site-footer,
+  .back-link,
+  .action-row,
+  .flash-stack,
+  form,
+  .guide-links {
+    display: none !important;
+  }
+
+  .container {
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: #fff;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .page {
+    max-width: none;
+  }
+
+  #collection-table,
+  #delivery-list {
+    font-size: 10pt;
+  }
+
+  #delivery-list > li {
+    break-inside: avoid;
+    background: #fff;
+    border: 1px solid #999;
+  }
+
+  #collection-table thead th,
+  #collection-table tbody tr:nth-child(even) td {
+    background: #fff;
+  }
+}
