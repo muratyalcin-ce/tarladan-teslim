@@ -181,7 +181,8 @@ DEMO_PASSWORD='GucluParola123!' make demo-seed
 `make demo-seed` idempotenttir: 1 Grup Yöneticisi, 1 Üretici, 3 Tüketici,
 `Demo Yerel Gıda Grubu` ve yayında örnek bir hasat listesi oluşturur. Mevcut
 demo kayıtları ikinci çalıştırmada çoğaltılmaz. Demo hesaplarının e-postaları
-komut çıktısında listelenir; parola depoya yazılmaz.
+komut çıktısında listelenir; parola depoya yazılmaz. NFR-5.1.3 performans
+ölçümü için toplu veri eklemek üzere `make demo-seed ARGS=--bulk` kullanılabilir.
 
 `make test` ek pytest argümanlarını kabul eder:
 

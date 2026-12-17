@@ -8,6 +8,7 @@ Run through ``make demo-seed`` (or ``uv run python scripts/seed_demo.py`` with
 ``DATABASE_URL`` pointing at the target database and ``DEMO_PASSWORD`` set).
 """
 
+import argparse
 import asyncio
 import os
 import sys
@@ -15,7 +16,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import SessionLocal
@@ -25,6 +26,8 @@ from app.models.groups import Group
 from app.models.harvest_list_items import HarvestListItem
 from app.models.harvest_lists import HarvestList
 from app.models.memberships import Membership
+from app.models.order_items import OrderItem
+from app.models.orders import Order
 from app.models.users import User
 from app.permissions import (
     LIST_STATUS_PUBLISHED,
@@ -64,6 +67,7 @@ class DemoSeedSummary:
     group_id: int
     invite_code: str
     harvest_list_id: int
+    producer_membership_id: int
     accounts: tuple[tuple[str, str, str], ...]
 
 
@@ -215,11 +219,106 @@ async def seed_demo(db: AsyncSession, *, password: str) -> DemoSeedSummary:
         group_id=group.id,
         invite_code=group.invite_code,
         harvest_list_id=harvest_list.id,
+        producer_membership_id=producer_membership.id,
         accounts=DEMO_ACCOUNTS,
     )
 
 
+async def seed_bulk(
+    db: AsyncSession,
+    *,
+    group_id: int,
+    producer_membership_id: int,
+    list_count: int = 100,
+    orders_per_list: int = 10,
+) -> tuple[int, int]:
+    """Add bulk harvest lists and paid orders for the NFR-5.1.3 performance scenario."""
+    existing_lists = await db.scalar(
+        select(func.count(HarvestList.id)).where(
+            HarvestList.group_id == group_id,
+            HarvestList.producer_membership_id == producer_membership_id,
+        )
+    )
+    if (existing_lists or 0) >= list_count:
+        return 0, 0
+
+    product = await _ensure_catalog_product(db, name="Domates", unit="kg")
+    consumer_memberships = (
+        await db.scalars(
+            select(Membership)
+            .where(
+                Membership.group_id == group_id,
+                Membership.role == ROLE_CONSUMER,
+                Membership.status == STATUS_ACTIVE,
+            )
+            .order_by(Membership.id)
+        )
+    ).all()
+    if not consumer_memberships:
+        raise RuntimeError("Bulk seed requires at least one active consumer membership.")
+
+    created_lists = 0
+    created_orders = 0
+    deadline = datetime.now(UTC) + timedelta(days=7)
+    price = Decimal("25.00")
+    for _ in range(list_count):
+        harvest_list = HarvestList(
+            group_id=group_id,
+            producer_membership_id=producer_membership_id,
+            order_deadline=deadline,
+            status=LIST_STATUS_PUBLISHED,
+        )
+        db.add(harvest_list)
+        await db.flush()
+        created_lists += 1
+
+        item = HarvestListItem(
+            harvest_list_id=harvest_list.id,
+            product_id=product.id,
+            unit="kg",
+            price=price,
+            quantity_available=1000,
+        )
+        db.add(item)
+        await db.flush()
+
+        for index in range(orders_per_list):
+            membership = consumer_memberships[index % len(consumer_memberships)]
+            order = Order(
+                harvest_list_id=harvest_list.id,
+                consumer_membership_id=membership.id,
+                status="paid",
+                payment_status="paid",
+                total_amount=price,
+            )
+            db.add(order)
+            await db.flush()
+            db.add(
+                OrderItem(
+                    order_id=order.id,
+                    harvest_list_item_id=item.id,
+                    product_name=product.name,
+                    unit=product.unit,
+                    quantity=1,
+                    unit_price=price,
+                    line_total=price,
+                )
+            )
+            created_orders += 1
+
+    await db.commit()
+    return created_lists, created_orders
+
+
 async def _main() -> int:
+    parser = argparse.ArgumentParser(description="Create demo data for Tarladan Teslim.")
+    parser.add_argument(
+        "--bulk",
+        action="store_true",
+        help="Also create 100 harvest lists and 1,000 paid orders (NFR-5.1.3).",
+    )
+    args = parser.parse_args()
+
     password = os.environ.get(DEMO_PASSWORD_ENV, "").strip()
     if not password:
         print(
@@ -235,6 +334,13 @@ async def _main() -> int:
 
     async with SessionLocal() as db:
         summary = await seed_demo(db, password=password)
+        bulk_lists = bulk_orders = 0
+        if args.bulk:
+            bulk_lists, bulk_orders = await seed_bulk(
+                db,
+                group_id=summary.group_id,
+                producer_membership_id=summary.producer_membership_id,
+            )
 
     print("Demo data ready.")
     print(f"Group: {DEMO_GROUP_NAME} (id={summary.group_id})")
@@ -243,6 +349,8 @@ async def _main() -> int:
     print("Accounts:")
     for email, display_name, role in summary.accounts:
         print(f"  - {role:8} {email} ({display_name})")
+    if args.bulk:
+        print(f"Bulk data: {bulk_lists} harvest lists, {bulk_orders} paid orders created.")
     print(f"Password: the {DEMO_PASSWORD_ENV} value")
     return 0
 
