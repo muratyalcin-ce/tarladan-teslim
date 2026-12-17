@@ -150,6 +150,7 @@ Kısa komutlar (kabukta `export` gerekmez):
 |---|---|
 | `make migrate` | Geliştirme veritabanına bekleyen migration'ları uygular |
 | `make seed` | Ürün kataloğu örnek verisini geliştirme veritabanına ekler |
+| `make demo-seed` | Demo kullanıcıları, grubu ve açık hasat listesini oluşturur (parola `DEMO_PASSWORD` ile verilir) |
 | `make revision m="..."` | Model değişikliğinden migration üretir ve dev DB'ye uygular |
 | `make test` | Test veritabanını oluşturur, migration'ları uygular, pytest çalıştırır |
 | `make prod-up` | Canlı Compose dosyalarıyla derler, başlatır ve migration'ı çalıştırır |
@@ -168,6 +169,19 @@ make test
 
 `make seed`, `scripts/seed_catalog.sql` dosyasını `ON CONFLICT DO NOTHING` ile
 uygular; aynı komut birden fazla kez çalıştırılabilir.
+
+Demo verisi için önce migration'ları uygulayın, sonra güçlü bir demo parolası
+vererek komutu çalıştırın:
+
+```bash
+make migrate
+DEMO_PASSWORD='GucluParola123!' make demo-seed
+```
+
+`make demo-seed` idempotenttir: 1 Grup Yöneticisi, 1 Üretici, 3 Tüketici,
+`Demo Yerel Gıda Grubu` ve yayında örnek bir hasat listesi oluşturur. Mevcut
+demo kayıtları ikinci çalıştırmada çoğaltılmaz. Demo hesaplarının e-postaları
+komut çıktısında listelenir; parola depoya yazılmaz.
 
 `make test` ek pytest argümanlarını kabul eder:
 

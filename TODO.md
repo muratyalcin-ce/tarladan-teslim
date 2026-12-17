@@ -89,7 +89,7 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 - [ ] [ALT] Güvenlik kontrol listesi (Fizibilite Tablo 15, OWASP Top 10:2025)
 - [x] [ALT] Oracle Cloud sunucu kurulumu, Docker ile yayın, oracle.myalcyn.dev + Let's Encrypt HTTPS
 - [ ] [ALT] Günlük veritabanı yedeği (sunucu dışında)
-- [ ] [DB/Test] Demo verisi: 1 üretici, 3 tüketici, 1 yönetici, örnek hasat listesi
+- [x] [DB/Test] Demo verisi: 1 üretici, 3 tüketici, 1 yönetici, örnek hasat listesi
 - [ ] [DB/Test] 8 use-case'in 8'i kabul testlerinden geçer (başarı ölçütü)
 - [ ] [PM] Pilot hazırlığı: gönüllüler, kısa tanıtım, teslim günlerinin duyurusu
 - [ ] [Ekip] Pilot: 21-31 Aralık, en az 2 tam haftalık döngü, Teslimi İşaretle kayıtları + gözlem notu
