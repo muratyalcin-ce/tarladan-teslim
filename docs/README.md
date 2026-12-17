@@ -9,4 +9,5 @@
 - [UC1–UC3 kabul testleri](tests/uc1-uc3-kabul-testleri.md)
 - [UC4–UC8 kabul testleri](tests/uc4-uc8-kabul-testleri.md)
 - [Erişilebilirlik kontrol listesi](tests/erisilebilirlik-wcag22-aa.md)
+- [Performans ölçümleri](tests/performans-olcumleri.md)
 - [Proje yol haritası](../TODO.md)

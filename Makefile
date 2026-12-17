@@ -11,7 +11,7 @@ seed:
 	./scripts/seed.sh
 
 demo-seed:
-	./scripts/seed_demo.sh
+	./scripts/seed_demo.sh $(ARGS)
 
 test:
 	./scripts/test.sh $(ARGS)
