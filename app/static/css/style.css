@@ -22,7 +22,8 @@
   --space-5: 1.5rem;
   --space-6: 2rem;
   --space-7: 3rem;
-  --page-max: 44rem;
+  --container-max: 72rem;
+  --page-max: 48rem;
   --auth-max: 28rem;
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
@@ -90,7 +91,7 @@ body {
 
 .site-header__inner,
 .site-footer__inner {
-  width: min(100% - 2rem, 64rem);
+  width: min(100% - 2rem, var(--container-max));
   margin: 0 auto;
 }
 
@@ -296,7 +297,7 @@ body {
 
 .container {
   flex: 1;
-  width: min(100% - 2rem, 64rem);
+  width: min(100% - 2rem, var(--container-max));
   margin: 2rem auto;
   padding: clamp(1.25rem, 3vw, 2.25rem);
   background: var(--surface);
@@ -710,7 +711,7 @@ h2 {
 /* Ortak bileşenler: yeni ekranlar bu sınıfları kullanır; .auth-form mevcut kimlik/grup formlarında kalır. */
 
 .page {
-  max-width: 44rem;
+  max-width: var(--page-max);
   margin: 0 auto;
 }
 
@@ -1681,7 +1682,6 @@ button:disabled {
     animation: rise-in var(--motion-base) var(--ease-standard) both;
   }
 
-  .home-roles .card,
   .guide-section,
   .group-list > li,
   #orders-list > li,
@@ -1694,7 +1694,6 @@ button:disabled {
       transform var(--motion-base) var(--ease-standard);
   }
 
-  .home-roles .card:hover,
   .guide-section:hover,
   .group-list > li:hover,
   #orders-list > li:hover,
@@ -2005,5 +2004,154 @@ button:disabled {
   #collection-table thead th,
   #collection-table tbody tr:nth-child(even) td {
     background: #fff;
+  }
+}
+
+
+/* Home quick access and information roles */
+
+.quick-access {
+  margin-top: var(--space-5);
+}
+
+.quick-access__title {
+  margin: 0 0 var(--space-3);
+  font-size: 1rem;
+}
+
+.quick-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.quick-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0.75rem 1rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.quick-link:hover,
+.quick-link:focus-visible {
+  border-color: var(--accent);
+}
+
+.quick-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.quick-link__arrow {
+  color: var(--accent);
+}
+
+.roles-section {
+  margin-top: var(--space-6);
+}
+
+.section-heading {
+  margin-bottom: var(--space-4);
+}
+
+.section-heading h2 {
+  margin: 0 0 0.25rem;
+}
+
+.section-heading p {
+  margin: 0;
+}
+
+.home-roles {
+  margin-top: 0;
+}
+
+.role-card {
+  cursor: default;
+}
+
+.role-card h3 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.role-card__icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.role-card__icon svg {
+  width: 2rem;
+  height: 2rem;
+}
+
+/* Gruplarım: make the whole card the link target */
+
+.group-card {
+  position: relative;
+  padding-right: 2.5rem;
+  cursor: pointer;
+}
+
+.group-card__link {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.group-card__link::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  border-radius: inherit;
+}
+
+.group-card__link:focus-visible {
+  outline: none;
+}
+
+.group-card:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.group-card__arrow {
+  position: absolute;
+  top: 1.1rem;
+  right: 1rem;
+  color: var(--accent);
+  font-size: 1.1rem;
+  pointer-events: none;
+}
+
+@media (max-width: 40rem) {
+  .quick-links {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .quick-link,
+  .quick-link__arrow,
+  .group-card__arrow {
+    transition:
+      color var(--motion-fast) var(--ease-standard),
+      border-color var(--motion-fast) var(--ease-standard),
+      transform var(--motion-fast) var(--ease-standard);
+  }
+
+  .quick-link:hover .quick-link__arrow,
+  .quick-link:focus-visible .quick-link__arrow,
+  .group-card:hover .group-card__arrow {
+    transform: translateX(2px);
   }
 }
