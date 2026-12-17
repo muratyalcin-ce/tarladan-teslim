@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Tarladan Teslim: üreticiden tüketiciye aracısız yerel gıda platformu.">
+    <meta name="description" content="Tarladan Teslim, küçük üreticilerin ürünlerini haftalık ön siparişle tüketiciye ulaştırdığı yerel gıda platformudur.">
     <title>{% block title %}{{ app_name }}{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}">
     {# htmx 2 varsayılanı 4xx/5xx yanıtlarını sayfaya koymaz. Sunucunun Türkçe ileti döndürdüğü kodlar (403, 404, 409, 422, 500, 503) swap edilir ve hata olayı tetiklemez; satır yanıtları satıra, genel hata parçaları HX-Retarget ile #htmx-error alanına gider. Listede olmayan 4xx/5xx kodları htmx varsayılanı gibi swap edilmez; htmx-errors.js bunlarda bağlantı iletisini gösterir. #}
