@@ -7,7 +7,7 @@
   {% set errors = field_errors | default({}) %}
   <div class="auth">
     <h1>Kayıt ol</h1>
-    <p class="lede">Tarladan Teslim hesabınızı oluşturun.</p>
+    <p class="lede">Birkaç adımda Tarladan Teslim hesabınızı oluşturun.</p>
 
     {% if error %}
       <div class="flash-stack">
@@ -72,7 +72,7 @@
           {{ password_toggle("password") }}
         </div>
         <p id="password-hint" class="auth-form__hint">
-          Parolanız en az 12 karakter uzunluğunda olmalıdır, büyük/küçük harf, rakam ve özel karakter içermelidir.
+          Parolanız en az 12 karakter olmalıdır. İçinde büyük/küçük harf, rakam ve özel karakter bulunmalıdır.
         </p>
         {% if errors.get('password') %}
           <p id="password-error" class="auth-form__error">{{ errors['password'] }}</p>
