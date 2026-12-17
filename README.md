@@ -152,6 +152,7 @@ Kısa komutlar (kabukta `export` gerekmez):
 | `make seed` | Ürün kataloğu örnek verisini geliştirme veritabanına ekler |
 | `make demo-seed` | Demo kullanıcıları, grubu ve açık hasat listesini oluşturur (parola `DEMO_PASSWORD` ile verilir) |
 | `make revision m="..."` | Model değişikliğinden migration üretir ve dev DB'ye uygular |
+| `make backup` | Veritabanı yedeğini `backups/` altına alır |
 | `make test` | Test veritabanını oluşturur, migration'ları uygular, pytest çalıştırır |
 | `make prod-up` | Canlı Compose dosyalarıyla derler, başlatır ve migration'ı çalıştırır |
 | `make prod-migrate` | Canlı veritabanına yalnızca migration uygular |
