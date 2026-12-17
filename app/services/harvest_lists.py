@@ -29,7 +29,7 @@ DEADLINE_INVALID_MESSAGE = "Geçerli bir tarih ve saat girin."
 DEADLINE_NOT_FUTURE_MESSAGE = "Son sipariş zamanı şu andan sonra olmalıdır."
 PUBLISHED_DEADLINE_CONFLICT_MESSAGE = "Yayındaki listenin son sipariş zamanı değiştirilemez."
 
-ALREADY_PUBLISHED_MESSAGE = "Liste zaten yayında; yeniden yayınlanamaz."
+ALREADY_PUBLISHED_MESSAGE = "Liste zaten yayında. Yeniden yayınlanamaz."
 PUBLISH_NO_ITEMS_MESSAGE = "Yayınlamak için listeye en az bir kalem ekleyin."
 PUBLISH_DEADLINE_PASSED_MESSAGE = (
     "Son sipariş zamanı geçtiği için liste yayınlanamaz. Önce son sipariş zamanını güncelleyin."
