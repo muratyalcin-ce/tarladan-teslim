@@ -6,9 +6,11 @@ from app.models.groups import Group
 from app.models.harvest_list_items import HarvestListItem
 from app.models.harvest_lists import HarvestList
 from app.models.memberships import Membership
+from app.models.order_items import OrderItem
+from app.models.orders import Order
 from app.models.users import User
 from app.security import verify_password
-from scripts.seed_demo import DEMO_ACCOUNTS, DEMO_CATALOG, seed_demo
+from scripts.seed_demo import DEMO_ACCOUNTS, DEMO_CATALOG, seed_bulk, seed_demo
 
 PASSWORD = "GucluParola123!"
 
@@ -46,3 +48,30 @@ async def test_seed_demo_creates_expected_data_and_is_idempotent(db_session: Asy
     assert harvest_list is not None
     assert harvest_list.status == "published"
     assert harvest_list.order_deadline is not None
+
+
+async def test_seed_bulk_adds_lists_and_orders_without_duplicates(db_session: AsyncSession):
+    summary = await seed_demo(db_session, password=PASSWORD)
+
+    created_lists, created_orders = await seed_bulk(
+        db_session,
+        group_id=summary.group_id,
+        producer_membership_id=summary.producer_membership_id,
+        list_count=3,
+        orders_per_list=4,
+    )
+    assert created_lists == 3
+    assert created_orders == 12
+    assert await db_session.scalar(select(func.count(HarvestList.id))) == 4
+    assert await db_session.scalar(select(func.count(Order.id))) == 12
+    assert await db_session.scalar(select(func.count(OrderItem.id))) == 12
+
+    again = await seed_bulk(
+        db_session,
+        group_id=summary.group_id,
+        producer_membership_id=summary.producer_membership_id,
+        list_count=3,
+        orders_per_list=4,
+    )
+    assert again == (0, 0)
+    assert await db_session.scalar(select(func.count(Order.id))) == 12
