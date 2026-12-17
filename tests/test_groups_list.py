@@ -80,6 +80,8 @@ async def test_groups_page_lists_only_active_memberships(
     assert "Bekleyen Grup" not in response.text
     assert "Reddedilen Grup" not in response.text
     assert 'href="/groups/new"' in response.text
+    assert 'class="card group-card"' in response.text
+    assert 'class="group-card__link"' in response.text
 
 
 async def test_groups_page_empty_state_offers_create_link(
@@ -109,3 +111,6 @@ async def test_groups_navigation_links_on_home_and_menu(
     assert 'href="/groups/new"' in home.text
     assert "Gruplarım" in home.text
     assert "Grup oluştur" in home.text
+    assert 'href="/orders"' in home.text
+    assert 'href="/notifications"' in home.text
+    assert 'href="/pickup"' in home.text
