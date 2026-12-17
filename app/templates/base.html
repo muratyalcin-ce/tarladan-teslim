@@ -14,6 +14,7 @@
     <script src="{{ url_for('static', path='js/ui.js') }}" defer></script>
   </head>
   <body>
+    {% set current_path = request.url.path %}
     <a class="skip-link" href="#main">İçeriğe geç</a>
 
     <header class="site-header">
@@ -35,7 +36,7 @@
           </picture>
         </a>
         <nav class="site-nav" aria-label="Ana menü">
-          <a href="/"{% if request.url.path == "/" %} aria-current="page"{% endif %}>Ana Sayfa</a>
+          <a href="/"{% if current_path == "/" %} aria-current="page"{% endif %}>Ana Sayfa</a>
 
           {% if current_user %}
             {# Okunmamış bildirim sayısı CurrentUserMiddleware'den gelir (FR-4.8.22); sayılmadıysa (/static) gösterilmez. #}
@@ -58,13 +59,13 @@
                 </div>
 
                 <div class="user-menu__items">
-                  <button type="button" class="user-menu__item" aria-disabled="true">
+                  <span class="user-menu__item" aria-disabled="true">
                     Profilim <span class="badge">yakında</span>
-                  </button>
-                  <a class="user-menu__item" href="/groups"{% if request.url.path == "/groups" %} aria-current="page"{% endif %}>Gruplarım</a>
-                  <a class="user-menu__item" href="/orders"{% if request.url.path == "/orders" %} aria-current="page"{% endif %}>Siparişlerim</a>
-                  <a class="user-menu__item" href="/pickup"{% if request.url.path == "/pickup" %} aria-current="page"{% endif %}>Teslim noktası</a>
-                  <a class="user-menu__item" href="/notifications"{% if request.url.path == "/notifications" %} aria-current="page"{% endif %}>
+                  </span>
+                  <a class="user-menu__item" href="/groups"{% if current_path == "/groups" or current_path.startswith("/groups/") %} aria-current="page"{% endif %}>Gruplarım</a>
+                  <a class="user-menu__item" href="/orders"{% if current_path == "/orders" or current_path.startswith("/orders/") %} aria-current="page"{% endif %}>Siparişlerim</a>
+                  <a class="user-menu__item" href="/pickup"{% if current_path == "/pickup" or current_path.startswith("/pickup/") %} aria-current="page"{% endif %}>Teslim noktası</a>
+                  <a class="user-menu__item" href="/notifications"{% if current_path == "/notifications" or current_path.startswith("/notifications/") %} aria-current="page"{% endif %}>
                     Bildirimler
                     {% if unread_count is not none %}
                     <span class="badge">{{ unread_count }}</span>
