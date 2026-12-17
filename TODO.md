@@ -86,7 +86,7 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 - [x] [FE] Uygulama içi kullanım kılavuzu (üretici, tüketici, yönetici)
 - [ ] [FE] Erişilebilirlik kontrolü: WCAG 2.2 AA (karşıtlık, klavye, etiketli alanlar)
 - [ ] [FE] Mobil sayfa yükleme ölçümü: hasat listesi ve sipariş sayfaları 3 saniyenin altında (5 ölçüm ortalaması)
-- [ ] [ALT] Güvenlik kontrol listesi (Fizibilite Tablo 15, OWASP Top 10:2025)
+- [x] [ALT] Güvenlik kontrol listesi (Fizibilite Tablo 15, OWASP Top 10:2025)
 - [x] [ALT] Oracle Cloud sunucu kurulumu, Docker ile yayın, oracle.myalcyn.dev + Let's Encrypt HTTPS
 - [ ] [ALT] Günlük veritabanı yedeği (sunucu dışında)
 - [x] [DB/Test] Demo verisi: 1 üretici, 3 tüketici, 1 yönetici, örnek hasat listesi
