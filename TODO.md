@@ -79,7 +79,7 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 - [x] [BE] Alma süresi kuralları: bitimden 1 gün önce hatırlatma, süre dolunca "Alınmadı", kontrol sayfa açılışında yapılır (K-009)
 - [x] [FE] Üretici ve yönetici için "Alınmadı" siparişler görünümü
 - [x] [DB/Test] Teslim kodu ve alma süresi testleri, liste miktarı = sipariş toplamı testi
-- [ ] [DB/Test] UC6-UC8 uçtan uca kabul testi (kabul testi PR'ında)
+- [x] [DB/Test] UC6-UC8 uçtan uca kabul testi (kabul testi PR'ında)
 - [x] [TEST] FR-4.2.24: hazır işaretlemeden önce/sonra alma süresi testi (sipariş modeli gelince)
 
 ## Faz 4 - Kalite, dağıtım, pilot (H13-H15)
