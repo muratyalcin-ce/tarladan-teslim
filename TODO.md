@@ -84,7 +84,7 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 
 ## Faz 4 - Kalite, dağıtım, pilot (H13-H15)
 - [x] [FE] Uygulama içi kullanım kılavuzu (üretici, tüketici, yönetici)
-- [ ] [FE] Erişilebilirlik kontrolü: WCAG 2.2 AA (karşıtlık, klavye, etiketli alanlar)
+- [x] [FE] Erişilebilirlik kontrolü: WCAG 2.2 AA (karşıtlık, klavye, etiketli alanlar)
 - [ ] [FE] Mobil sayfa yükleme ölçümü: hasat listesi ve sipariş sayfaları 3 saniyenin altında (5 ölçüm ortalaması)
 - [x] [ALT] Güvenlik kontrol listesi (Fizibilite Tablo 15, OWASP Top 10:2025)
 - [x] [ALT] Oracle Cloud sunucu kurulumu, Docker ile yayın, oracle.myalcyn.dev + Let's Encrypt HTTPS
@@ -99,5 +99,5 @@ Kaynak: Fizibilite Raporu, Tablo 2, 15, 19, 21, 28. Kurallar ve kapsam: PROJECT.
 ## Raporlar ve teslimler (kod dışı)
 - [x] [DB/Test] İsterler Raporu (IEEE 830) + use-case tanımları - M2, H10-H11
 - [x] [DB/Test] UML modelleri (Enterprise Architect) - İP4, H9-H11
-- [ ] [ALT] TEYDEB proje öneri dosyası - M3, H13
+- [x] [ALT] TEYDEB proje öneri dosyası - M3, H13
 - [ ] [PM] Sunum, demo ve final raporu - M4, H14-H15
