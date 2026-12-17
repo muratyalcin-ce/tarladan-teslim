@@ -4,7 +4,7 @@ The script is idempotent: existing demo users, memberships, group, catalog
 products and open harvest list are reused. The password is read from
 ``DEMO_PASSWORD`` so no credential is stored in the repository.
 
-Run through ``make demo-seed`` (or ``uv run python scripts/seed_demo.py`` with
+Run through ``make demo-seed`` (or ``uv run python -m scripts.seed_demo`` with
 ``DATABASE_URL`` pointing at the target database and ``DEMO_PASSWORD`` set).
 """
 
