@@ -10,4 +10,8 @@
 - [UC4–UC8 kabul testleri](tests/uc4-uc8-kabul-testleri.md)
 - [Erişilebilirlik kontrol listesi](tests/erisilebilirlik-wcag22-aa.md)
 - [Performans ölçümleri](tests/performans-olcumleri.md)
+- [Güvenlik kontrol listesi](guvenlik-kontrol-listesi.md)
+- [Yedekleme ve geri yükleme](yedekleme-ve-geri-yukleme.md)
+- [Pilot anketi](pilot/anket.md)
+- [Pilot verisi silme runbook'u](pilot/veri-silme-runbook.md)
 - [Proje yol haritası](../TODO.md)
