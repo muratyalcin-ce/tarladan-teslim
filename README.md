@@ -180,8 +180,10 @@ DEMO_PASSWORD='GucluParola123!' make demo-seed
 ```
 
 `make demo-seed` idempotenttir: 1 Grup Yöneticisi, 1 Üretici, 3 Tüketici,
-`Demo Yerel Gıda Grubu` ve yayında örnek bir hasat listesi oluşturur. Mevcut
-demo kayıtları ikinci çalıştırmada çoğaltılmaz. Demo hesaplarının e-postaları
+`Demo Yerel Gıda Grubu`, yayında örnek bir hasat listesi ve farklı durumlarda
+5 örnek sipariş (ödeme bekleyen, ödenmiş, teslimata hazır, teslim edilmiş ve
+alınmamış) oluşturur. Teslimata hazır siparişin bildirimi ve teslim kodu da
+oluşturulur. Mevcut demo kayıtları ikinci çalıştırmada çoğaltılmaz. Demo hesaplarının e-postaları
 komut çıktısında listelenir; parola depoya yazılmaz. NFR-5.1.3 performans
 ölçümü için toplu veri eklemek üzere `make demo-seed ARGS=--bulk` kullanılabilir.
 
