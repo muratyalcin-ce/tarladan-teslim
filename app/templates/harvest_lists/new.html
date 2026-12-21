@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 
-{% block title %}Hasat Listesi Aç · {{ app_name }}{% endblock %}
+{% block title %}Hasat listesi oluştur · {{ app_name }}{% endblock %}
 
 {% block content %}
   {% set errors = field_errors | default({}) %}
   <div class="page">
     <p class="back-link"><a href="/groups/{{ group_id }}/harvest-lists">Hasat listelerine dön</a></p>
-    <h1>Hasat listesi aç</h1>
+    <h1>Hasat listesi oluştur</h1>
     <p class="lede">Önce taslağı oluşturun. Sonraki adımda ürün ekleyip listeyi yayınlayacaksınız.</p>
 
     {# Tek alan hatasında router aynı iletiyi error'a da koyar; o durumda ileti yalnız alanın altında gösterilir. #}

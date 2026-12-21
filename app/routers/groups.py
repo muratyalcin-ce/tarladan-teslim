@@ -14,6 +14,7 @@ from app.errors import (
 from app.models.memberships import Membership
 from app.models.users import User
 from app.permissions import (
+    ROLE_CONSUMER,
     ROLE_MANAGER,
     ROLE_PRODUCER,
     build_login_url_for_request,
@@ -21,6 +22,7 @@ from app.permissions import (
     require_group_manager,
     require_user,
 )
+from app.services.dashboard import list_open_lists_for_groups, list_owned_lists_for_producer
 from app.services.groups import (
     WEEKDAYS,
     build_invite_path,
@@ -177,6 +179,16 @@ async def group_detail_page(
         if is_manager
         else None
     )
+    open_lists = (
+        await list_open_lists_for_groups(db, group_ids=[group.id])
+        if membership.role == ROLE_CONSUMER
+        else []
+    )
+    producer_lists = (
+        await list_owned_lists_for_producer(db, membership_ids=[membership.id])
+        if is_producer
+        else []
+    )
     # Pass only display fields, never the ORM object: invite_code must not reach
     # the template context of non-manager members (FR-4.2.17).
     return render(
@@ -192,6 +204,8 @@ async def group_detail_page(
             "is_producer": is_producer,
             "role_label": get_role_label(membership.role),
             "invite_url": invite_url,
+            "open_lists": open_lists,
+            "producer_lists": producer_lists,
         },
         headers=NO_STORE_HEADERS,
     )

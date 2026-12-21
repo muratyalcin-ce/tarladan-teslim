@@ -8,7 +8,7 @@
     <h1>Hasat listeleri</h1>
 
     {% if can_create %}
-      <p class="page-actions"><a class="btn" href="/groups/{{ group_id }}/harvest-lists/new">Hasat listesi aç</a></p>
+      <p class="page-actions"><a class="btn" href="/groups/{{ group_id }}/harvest-lists/new">Hasat listesi oluştur</a></p>
     {% endif %}
 
     {# Yalnız kullanıcının görmeye yetkili olduğu listeler gelir (FR-4.5.27).
@@ -31,7 +31,23 @@
                 <td>{{ row.producer_name }}</td>
                 <td><span class="{{ list_badge }}">{{ row.status_label }}</span></td>
                 <td>{{ row.order_deadline_label }}</td>
-                <td><a href="/harvest-lists/{{ row.id }}">Listeyi aç</a></td>
+                <td>
+                  <a href="/harvest-lists/{{ row.id }}">Listeyi aç</a>
+                  {% if row.is_owner %}
+                    <span class="row-quick-actions">
+                      <a class="row-quick-link" href="/harvest-lists/{{ row.id }}/collection" title="Toplama listesi" aria-label="Toplama listesi">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5"/>
+                        </svg>
+                      </a>
+                      <a class="row-quick-link" href="/harvest-lists/{{ row.id }}/delivery" title="Teslim listesi" aria-label="Teslim listesi">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M3 7h11v9H3zM14 10h4l3 3v3h-7zM7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/>
+                        </svg>
+                      </a>
+                    </span>
+                  {% endif %}
+                </td>
               </tr>
             {% endfor %}
           </tbody>

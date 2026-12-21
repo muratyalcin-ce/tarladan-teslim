@@ -2,13 +2,15 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db import engine
+from app.db import engine, get_session
 from app.errors import register_exception_handlers
 from app.routers import (
     applications_router,
@@ -23,7 +25,8 @@ from app.routers import (
     orders_router,
     pickup_router,
 )
-from app.session import configure_session_middleware
+from app.services.dashboard import get_home_dashboard
+from app.session import configure_session_middleware, get_current_user
 from app.templating import render
 
 logger = logging.getLogger(__name__)
@@ -56,8 +59,15 @@ app.include_router(pickup_router)
 
 
 @app.get("/", response_class=HTMLResponse)
-async def index(request: Request) -> HTMLResponse:
-    return render(request, "index.html")
+async def index(
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_session)],
+) -> HTMLResponse:
+    current_user = get_current_user(request)
+    dashboard = (
+        await get_home_dashboard(db, user_id=current_user.id) if current_user is not None else None
+    )
+    return render(request, "index.html", {"dashboard": dashboard})
 
 
 @app.get("/hello", response_class=HTMLResponse)
