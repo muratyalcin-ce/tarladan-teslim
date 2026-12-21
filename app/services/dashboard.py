@@ -5,7 +5,9 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.catalog_products import CatalogProduct
 from app.models.groups import Group
+from app.models.harvest_list_items import HarvestListItem
 from app.models.harvest_lists import HarvestList
 from app.models.memberships import Membership
 from app.models.orders import Order
@@ -20,6 +22,41 @@ from app.permissions import (
 from app.services import harvest_lists as harvest_service
 from app.services.groups import list_user_groups
 from app.services.orders import pickup_expired_filters
+
+
+async def list_product_summaries(
+    db: AsyncSession,
+    *,
+    list_ids: list[int],
+) -> dict[int, list[dict]]:
+    """Return product rows for the given harvest lists, grouped by list id."""
+    if not list_ids:
+        return {}
+    rows = (
+        await db.execute(
+            select(
+                HarvestListItem.harvest_list_id,
+                CatalogProduct.name,
+                HarvestListItem.unit,
+                HarvestListItem.price,
+                HarvestListItem.quantity_available,
+            )
+            .join(CatalogProduct, CatalogProduct.id == HarvestListItem.product_id)
+            .where(HarvestListItem.harvest_list_id.in_(list_ids))
+            .order_by(HarvestListItem.harvest_list_id, HarvestListItem.id)
+        )
+    ).all()
+    summaries: dict[int, list[dict]] = {}
+    for row in rows:
+        summaries.setdefault(row.harvest_list_id, []).append(
+            {
+                "name": row.name,
+                "unit": row.unit,
+                "price_label": harvest_service.format_price_tr(row.price),
+                "quantity_available": row.quantity_available,
+            }
+        )
+    return summaries
 
 
 async def list_open_lists_for_groups(
@@ -52,6 +89,7 @@ async def list_open_lists_for_groups(
             .order_by(HarvestList.order_deadline, HarvestList.id)
         )
     ).all()
+    summaries = await list_product_summaries(db, list_ids=[row.id for row in rows])
     return [
         {
             "id": row.id,
@@ -59,6 +97,8 @@ async def list_open_lists_for_groups(
             "group_name": row.group_name,
             "producer_name": row.producer_name,
             "deadline_label": harvest_service.format_order_deadline(row.order_deadline),
+            "products": summaries.get(row.id, []),
+            "product_count": len(summaries.get(row.id, [])),
         }
         for row in rows
     ]
@@ -88,6 +128,7 @@ async def list_owned_lists_for_producer(
             .order_by(HarvestList.order_deadline, HarvestList.id)
         )
     ).all()
+    summaries = await list_product_summaries(db, list_ids=[row.id for row in rows])
     return [
         {
             "id": row.id,
@@ -96,6 +137,8 @@ async def list_owned_lists_for_producer(
             "status": row.status,
             "status_label": harvest_service.get_status_label(row.status, row.order_deadline, now),
             "deadline_label": harvest_service.format_order_deadline(row.order_deadline),
+            "products": summaries.get(row.id, []),
+            "product_count": len(summaries.get(row.id, [])),
         }
         for row in rows
     ]
@@ -167,11 +210,18 @@ async def get_home_dashboard(db: AsyncSession, *, user_id: int) -> dict:
         group["pending_applications"] = pending_counts.get(group["group_id"], 0)
         group["uncollected_orders"] = uncollected_counts.get(group["group_id"], 0)
 
+    lists_by_group: dict[int, list[dict]] = {}
+    for harvest_list in producer_lists:
+        lists_by_group.setdefault(harvest_list["group_id"], []).append(harvest_list)
+    producer_blocks = [
+        {**group, "lists": lists_by_group.get(group["group_id"], [])} for group in producer_groups
+    ]
+
     return {
         "groups": groups,
         "consumer_groups": consumer_groups,
         "open_lists": open_lists,
-        "producer_groups": producer_groups,
+        "producer_groups": producer_blocks,
         "producer_lists": producer_lists,
         "managed_groups": manager_groups,
     }
