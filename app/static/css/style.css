@@ -2177,8 +2177,8 @@ button:disabled {
 
 .quick-link {
   align-items: center;
-  min-height: 5.25rem;
-  padding: 0.9rem 1rem;
+  min-height: 4.5rem;
+  padding: 0.75rem 0.9rem;
   border-radius: var(--radius-lg);
   background: var(--bg);
 }
@@ -2193,17 +2193,17 @@ button:disabled {
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 1.75rem;
+  height: 1.75rem;
   color: var(--accent);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 0.65rem;
+  border-radius: 0.45rem;
 }
 
 .quick-link__icon svg {
-  width: 1.35rem;
-  height: 1.35rem;
+  width: 1rem;
+  height: 1rem;
 }
 
 .quick-link__content {
@@ -2353,17 +2353,17 @@ button:disabled {
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 1.9rem;
+  height: 1.9rem;
   color: var(--accent);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 0.65rem;
+  border-radius: 0.45rem;
 }
 
 .role-option__icon svg {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.1rem;
+  height: 1.1rem;
 }
 
 .role-option__content {
@@ -2428,17 +2428,17 @@ button:disabled {
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 1.75rem;
+  height: 1.75rem;
   color: var(--accent);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 0.6rem;
+  border-radius: 0.45rem;
 }
 
 .group-action__icon svg {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1rem;
+  height: 1rem;
 }
 
 .group-action__body {
