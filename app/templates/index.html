@@ -25,66 +25,89 @@
 
     {% if current_user %}
       <section class="quick-access" aria-labelledby="quick-access-title">
-        <h2 id="quick-access-title" class="quick-access__title">Hızlı erişim</h2>
+        <div class="section-heading">
+          <h2 id="quick-access-title">Hızlı erişim</h2>
+          <p class="muted">Siparişlerinizi, bildirimlerinizi ve teslim noktasını buradan açın.</p>
+        </div>
         <nav class="quick-links" aria-label="Hızlı erişim">
           <a class="quick-link" href="/orders">
-            <span>Siparişlerim</span>
+            <span class="quick-link__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 7h14l-1 12H6L5 7Z"/>
+                <path d="M9 7V5a3 3 0 0 1 6 0v2"/>
+                <path d="M9 11h6"/>
+              </svg>
+            </span>
+            <span class="quick-link__content">
+              <span class="quick-link__title">Siparişlerim</span>
+              <span class="quick-link__desc">Sipariş ve ödeme durumunuzu görün.</span>
+            </span>
             <span class="quick-link__arrow" aria-hidden="true">→</span>
           </a>
           <a class="quick-link" href="/notifications">
-            <span>Bildirimler</span>
+            <span class="quick-link__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 17h12l-1.5-2.5V10a4.5 4.5 0 0 0-9 0v4.5L6 17Z"/>
+                <path d="M10 20h4"/>
+              </svg>
+            </span>
+            <span class="quick-link__content">
+              <span class="quick-link__title">
+                Bildirimler
+                {% if unread_count %}
+                  <span class="quick-link__badge">{{ unread_count }}</span>
+                {% endif %}
+              </span>
+              <span class="quick-link__desc">Teslim kodunuz ve hatırlatmalarınız.</span>
+            </span>
             <span class="quick-link__arrow" aria-hidden="true">→</span>
           </a>
           <a class="quick-link" href="/pickup">
-            <span>Teslim noktası</span>
+            <span class="quick-link__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="4" width="16" height="16" rx="2"/>
+                <path d="M8 10h8M8 14h5"/>
+              </svg>
+            </span>
+            <span class="quick-link__content">
+              <span class="quick-link__title">Teslim noktası</span>
+              <span class="quick-link__desc">Teslim kodunuzu girerek ürününüzü alın.</span>
+            </span>
             <span class="quick-link__arrow" aria-hidden="true">→</span>
           </a>
         </nav>
       </section>
+    {% else %}
+      <section class="steps-section" aria-labelledby="home-steps-title">
+        <div class="section-heading">
+          <h2 id="home-steps-title">Nasıl çalışır?</h2>
+          <p class="muted">Üç basit adımda haftalık döngüye katılın.</p>
+        </div>
+        <ol class="steps-list">
+          <li class="step-card">
+            <span class="step-card__number" aria-hidden="true">1</span>
+            <span class="step-card__body">
+              <strong>Davet bağlantısını açın</strong>
+              <span>Gruba katılın ya da kendi grubunuzu oluşturun.</span>
+            </span>
+          </li>
+          <li class="step-card">
+            <span class="step-card__number" aria-hidden="true">2</span>
+            <span class="step-card__body">
+              <strong>Ürünlerinizi seçin</strong>
+              <span>Açık hasat listesinden sipariş verin ya da listenizi yönetin.</span>
+            </span>
+          </li>
+          <li class="step-card">
+            <span class="step-card__number" aria-hidden="true">3</span>
+            <span class="step-card__body">
+              <strong>Teslim kodunuzla alın</strong>
+              <span>Ürününüz teslim noktasına bırakılınca bildiriminizdeki kodla teslim alın.</span>
+            </span>
+          </li>
+        </ol>
+      </section>
     {% endif %}
-
-    <section class="roles-section" aria-labelledby="home-roles-title">
-      <div class="section-heading">
-        <h2 id="home-roles-title">Kimler için?</h2>
-        <p class="muted">Tarladan Teslim üç rol için tasarlandı. Rollerden biri sizin için uygun olabilir.</p>
-      </div>
-
-      <div class="home-roles">
-        <section class="card role-card" aria-labelledby="home-consumer">
-          <span class="role-card__icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 10h16l-1.4 9.5a1.5 1.5 0 0 1-1.5 1.3H6.9a1.5 1.5 0 0 1-1.5-1.3L4 10Z"/>
-              <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
-              <path d="M9 14.5h6"/>
-            </svg>
-          </span>
-          <h3 id="home-consumer">Tüketici</h3>
-          <p>Grup davetiyle katılın. Açık hasat listesinden sipariş verin ve ürününüzü teslim kodunuzla teslim alın.</p>
-        </section>
-        <section class="card role-card" aria-labelledby="home-producer">
-          <span class="role-card__icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 21V11"/>
-              <path d="M12 13c-4.2 0-7-2.1-7-5.5C8.2 7.5 12 9.6 12 13Z"/>
-              <path d="M12 16c4.2 0 7-2.1 7-5.5C15.8 10.5 12 12.6 12 16Z"/>
-            </svg>
-          </span>
-          <h3 id="home-producer">Üretici</h3>
-          <p>Hasat listenizi oluşturup yayınlayın. Toplama ve teslim listelerini haftalık döngüde izleyin.</p>
-        </section>
-        <section class="card role-card" aria-labelledby="home-manager">
-          <span class="role-card__icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="9" cy="8" r="3"/>
-              <path d="M3.5 20a5.5 5.5 0 0 1 11 0"/>
-              <path d="M16.5 8.5v4M14.5 10.5h4"/>
-            </svg>
-          </span>
-          <h3 id="home-manager">Grup Yöneticisi</h3>
-          <p>Davet bağlantısını paylaşın ve üretici başvurularını yönetin. Teslim noktası ayarlarını dilediğiniz zaman güncelleyebilirsiniz.</p>
-        </section>
-      </div>
-    </section>
 
     <p class="guide-links">
       <a class="btn btn--secondary btn--small" href="/guide">Kullanım kılavuzu</a>

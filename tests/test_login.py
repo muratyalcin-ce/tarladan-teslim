@@ -391,10 +391,9 @@ async def test_authenticated_nav_opens_user_menu_and_logout_works(async_client, 
     assert 'class="user-menu"' in home.text
     assert "Örnek Kullanıcı" in home.text
     assert '<span class="avatar" aria-hidden="true">ÖK</span>' in home.text
-    assert "Profilim" in home.text
+    assert "Profilim" not in home.text
     assert "Siparişlerim" in home.text
     assert "Bildirimler" in home.text
-    assert 'aria-disabled="true"' in home.text
     assert 'action="/logout"' in home.text
     assert 'href="/login"' not in home.text
     assert 'href="/register"' not in home.text

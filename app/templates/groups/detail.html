@@ -32,13 +32,61 @@
       {% endif %}
     </dl>
 
-    <div class="action-row">
-      <a class="btn btn--secondary" href="/groups/{{ group_id }}/harvest-lists">Hasat listeleri</a>
+    <div class="group-actions">
+      <a class="group-action{% if is_producer %} group-action--primary{% endif %}" href="/groups/{{ group_id }}/harvest-lists">
+        <span class="group-action__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 6h16v13H4z"/>
+            <path d="M8 6V4h8v2M8 11h8M8 15h5"/>
+          </svg>
+        </span>
+        <span class="group-action__body">
+          <strong>Hasat listeleri</strong>
+          <span>{% if is_producer %}Yeni liste oluşturun, taslakları yönetin ve yayınlayın.{% else %}Grubun hasat listelerini görüntüleyin.{% endif %}</span>
+        </span>
+        <span class="group-action__arrow" aria-hidden="true">→</span>
+      </a>
 
       {% if is_manager %}
-        <a id="applications-link" href="/groups/{{ group_id }}/applications" class="btn btn--secondary">Başvurular</a>
-        <a class="btn btn--secondary" href="/groups/{{ group_id }}/settings">Grup ayarları</a>
-        <a id="uncollected-link" href="/groups/{{ group_id }}/uncollected" class="btn btn--secondary">Alınmayan Siparişler</a>
+        <a id="applications-link" href="/groups/{{ group_id }}/applications" class="group-action">
+          <span class="group-action__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="9" cy="8" r="3"/>
+              <path d="M3.5 20a5.5 5.5 0 0 1 11 0M16.5 8.5v4M14.5 10.5h4"/>
+            </svg>
+          </span>
+          <span class="group-action__body">
+            <strong>Başvurular</strong>
+            <span>Bekleyen üretici başvurularını onaylayın veya reddedin.</span>
+          </span>
+          <span class="group-action__arrow" aria-hidden="true">→</span>
+        </a>
+        <a href="/groups/{{ group_id }}/settings" class="group-action">
+          <span class="group-action__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2L10 21h4l.6-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/>
+            </svg>
+          </span>
+          <span class="group-action__body">
+            <strong>Grup ayarları</strong>
+            <span>Teslim günlerini ve alma süresini güncelleyin.</span>
+          </span>
+          <span class="group-action__arrow" aria-hidden="true">→</span>
+        </a>
+        <a id="uncollected-link" href="/groups/{{ group_id }}/uncollected" class="group-action">
+          <span class="group-action__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M12 7v5l3 2"/>
+            </svg>
+          </span>
+          <span class="group-action__body">
+            <strong>Alınmayan Siparişler</strong>
+            <span>Süresi geçmiş ve teslim alınmamış siparişleri takip edin.</span>
+          </span>
+          <span class="group-action__arrow" aria-hidden="true">→</span>
+        </a>
       {% endif %}
     </div>
   </div>

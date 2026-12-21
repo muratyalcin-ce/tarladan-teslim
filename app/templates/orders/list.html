@@ -18,9 +18,12 @@
                 <li>{{ item.name }}: {{ item.quantity }} {{ item.unit }}</li>
               {% endfor %}
             </ul>
+            <div class="order-card__heading">
+              <span class="order-card__label">Sipariş #{{ order.id }}</span>
+              <span id="order-{{ order.id }}-status" class="{{ status_class }}">{{ order.status_label }}</span>
+            </div>
             <div class="order-card__body">
               <p>Toplam: <span id="order-{{ order.id }}-total">{{ order.total_label }}</span></p>
-              <p>Durum: <span id="order-{{ order.id }}-status" class="{{ status_class }}">{{ order.status_label }}</span></p>
               {# Alma süresinin bitişine 24 saat ve daha az kaldıysa (FR-4.9.23). #}
               {% if order.reminder_label %}
                 <p id="order-{{ order.id }}-reminder" class="notice notice--warning">{{ order.reminder_label }}</p>

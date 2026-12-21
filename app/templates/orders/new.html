@@ -8,6 +8,7 @@
   <div class="page">
     <p class="back-link"><a href="/harvest-lists/{{ list_id }}">Hasat listesine dön</a></p>
     <h1>Sipariş ver</h1>
+    <p class="lede">Miktar girmek istediğiniz ürünlerin yanına adet yazın. Toplam, siz yazdıkça güncellenir.</p>
 
     {% if error %}
       <div class="flash-stack">
@@ -20,32 +21,54 @@
     <form class="form order-form" method="post" action="/harvest-lists/{{ list_id }}/order">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-      {% for item in items %}
-        <fieldset id="order-item-{{ item.id }}" class="order-item">
-          <legend class="order-item__name">{{ item.name }}</legend>
-          <p class="item-list__facts">
-            <span class="item-list__fact">Birim fiyat: <span class="order-item__price">{{ item.price_label }}</span></span>
-            <span class="item-list__fact">Birim: <span class="order-item__unit">{{ item.unit }}</span></span>
-            <span class="item-list__fact">Kalan: <span class="order-item__remaining">{{ item.quantity_available }}</span></span>
-          </p>
-          <div class="field">
-            <label for="{{ item.field }}">Miktar ({{ item.unit }})</label>
-            <input
-              id="{{ item.field }}"
-              name="{{ item.field }}"
-              type="number"
-              min="0"
-              step="1"
-              inputmode="numeric"
-              value="{{ vals.get(item.field, '') }}"
-              {% if errors.get(item.field) %}aria-invalid="true" aria-describedby="{{ item.field }}-error"{% endif %}
-            >
-            {% if errors.get(item.field) %}
-              <p id="{{ item.field }}-error" class="auth-form__error">{{ errors[item.field] }}</p>
+      <div class="order-items">
+        {% for item in items %}
+          <fieldset id="order-item-{{ item.id }}" class="order-item">
+            <legend class="order-item__name">{{ item.name }}</legend>
+            <p class="item-list__facts">
+              <span class="item-list__fact">Birim fiyat: <span class="order-item__price">{{ item.price_label }}</span></span>
+              <span class="item-list__fact">Birim: <span class="order-item__unit">{{ item.unit }}</span></span>
+              <span class="item-list__fact">Kalan: <span class="order-item__remaining">{{ item.quantity_available }}</span> {{ item.unit }}</span>
+            </p>
+            {% if item.quantity_available == 0 %}
+              <p class="order-item__sold-out">Bu ürünün stoğu tükendi.</p>
             {% endif %}
-          </div>
-        </fieldset>
-      {% endfor %}
+            <div class="field order-item__quantity">
+              <label for="{{ item.field }}">Miktar ({{ item.unit }})</label>
+              <div class="quantity-control">
+                <button
+                  type="button"
+                  class="quantity-stepper"
+                  data-quantity-step="-1"
+                  aria-label="{{ item.name }} miktarını azalt"
+                >−</button>
+                <input
+                  id="{{ item.field }}"
+                  name="{{ item.field }}"
+                  type="number"
+                  min="0"
+                  max="{{ item.quantity_available }}"
+                  step="1"
+                  inputmode="numeric"
+                  value="{{ vals.get(item.field, '') }}"
+                  data-quantity-input
+                  {% if item.quantity_available == 0 %}readonly{% endif %}
+                  {% if errors.get(item.field) %}aria-invalid="true" aria-describedby="{{ item.field }}-error"{% endif %}
+                >
+                <button
+                  type="button"
+                  class="quantity-stepper"
+                  data-quantity-step="1"
+                  aria-label="{{ item.name }} miktarını artır"
+                >+</button>
+              </div>
+              {% if errors.get(item.field) %}
+                <p id="{{ item.field }}-error" class="auth-form__error">{{ errors[item.field] }}</p>
+              {% endif %}
+            </div>
+          </fieldset>
+        {% endfor %}
+      </div>
 
       <div class="notice notice--warning">
         <p id="withdrawal-info">Ürünler çabuk bozulabilen gıda olduğu için cayma hakkı yoktur.</p>

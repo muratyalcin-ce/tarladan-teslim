@@ -22,7 +22,19 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="field">
         <label for="code">Teslim kodu</label>
-        <input id="code" name="code" type="text" class="pickup-code" inputmode="numeric" autocomplete="off" required>
+        <input
+          id="code"
+          name="code"
+          type="text"
+          class="pickup-code"
+          inputmode="numeric"
+          pattern="[0-9]{6}"
+          maxlength="6"
+          autocomplete="one-time-code"
+          aria-describedby="pickup-hint"
+          required
+        >
+        <p id="pickup-hint" class="auth-form__hint">6 haneli teslim kodunu girin.</p>
       </div>
       <button type="submit" class="btn">Kodu doğrula</button>
     </form>
