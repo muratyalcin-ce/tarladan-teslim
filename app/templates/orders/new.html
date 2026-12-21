@@ -23,8 +23,9 @@
 
       <div class="order-items">
         {% for item in items %}
-          <fieldset id="order-item-{{ item.id }}" class="order-item">
-            <legend class="order-item__name">{{ item.name }}</legend>
+          <div class="order-item">
+            <fieldset id="order-item-{{ item.id }}" class="order-item__fieldset">
+              <legend class="order-item__name">{{ item.name }}</legend>
             <p class="item-list__facts">
               <span class="item-list__fact">Birim fiyat: <span class="order-item__price">{{ item.price_label }}</span></span>
               <span class="item-list__fact">Birim: <span class="order-item__unit">{{ item.unit }}</span></span>
@@ -66,7 +67,8 @@
                 <p id="{{ item.field }}-error" class="auth-form__error">{{ errors[item.field] }}</p>
               {% endif %}
             </div>
-          </fieldset>
+            </fieldset>
+          </div>
         {% endfor %}
       </div>
 

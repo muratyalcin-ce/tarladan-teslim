@@ -14,7 +14,7 @@
     {# Yalnız kullanıcının görmeye yetkili olduğu listeler gelir (FR-4.5.27).
        Dar ekranda tablo sığmazsa yalnız bu kutu kayar, sayfa kaymaz; tabindex klavyeyle kaydırmak için. #}
     {% if harvest_lists %}
-      <div class="table-wrap" role="region" aria-label="Hasat listeleri" tabindex="0">
+      <div class="table-wrap harvest-lists-wrap" role="region" aria-label="Hasat listeleri" tabindex="0">
         <table id="harvest-lists" class="data-table">
           <thead>
             <tr>
