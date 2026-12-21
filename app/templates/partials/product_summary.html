@@ -1,0 +1,17 @@
+{% macro product_summary(products, product_count=none, label="Listedeki ürünler") %}
+  {% if products %}
+    {% set total = product_count if product_count is not none else products | length %}
+    <ul class="product-summary" aria-label="{{ label }}">
+      {% for product in products[:3] %}
+        <li class="product-chip">
+          <span class="product-chip__name">{{ product.name }}</span>
+          <span class="product-chip__price">{{ product.price_label }}/{{ product.unit }}</span>
+          <span class="product-chip__stock">{{ product.quantity_available }} {{ product.unit }} kaldı</span>
+        </li>
+      {% endfor %}
+      {% if total > 3 %}
+        <li class="product-chip product-chip--more">+{{ total - 3 }} ürün daha</li>
+      {% endif %}
+    </ul>
+  {% endif %}
+{% endmacro %}

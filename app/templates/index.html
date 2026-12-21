@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "partials/product_summary.html" import product_summary %}
 
 {% block title %}Ana Sayfa · {{ app_name }}{% endblock %}
 
@@ -80,36 +81,44 @@
 
       {% if dashboard and dashboard.producer_groups %}
         <section class="dashboard-section" aria-labelledby="dashboard-producer-title">
-          <div class="dashboard-heading">
-            <div class="section-heading">
-              <h2 id="dashboard-producer-title">Hasat listelerim</h2>
-              <p class="muted">Listelerinizi açın, toplama ve teslim sayfalarına doğrudan gidin.</p>
-            </div>
-            <a class="btn btn--secondary btn--small" href="{% if dashboard.producer_groups | length == 1 %}/groups/{{ dashboard.producer_groups[0].group_id }}/harvest-lists/new{% else %}/groups{% endif %}">Hasat listesi oluştur</a>
+          <div class="section-heading">
+            <h2 id="dashboard-producer-title">Hasat listelerim</h2>
+            <p class="muted">Üretici olduğunuz gruplardaki listeleri yönetin; toplama ve teslim sayfalarına doğrudan gidin.</p>
           </div>
-          {% if dashboard.producer_lists %}
-            <ul class="dashboard-list">
-              {% for item in dashboard.producer_lists %}
-                {% set badge = 'badge badge--success' if item.status_label == 'Yayında' else ('badge badge--muted' if item.status_label == 'Taslak' else 'badge badge--danger') %}
-                <li class="dashboard-item">
-                  <div class="dashboard-item__main">
-                    <strong>{{ item.group_name }}</strong>
-                    <span class="dashboard-item__meta">
-                      <span class="{{ badge }}">{{ item.status_label }}</span>
-                      <span>Son sipariş: {{ item.deadline_label }}</span>
-                    </span>
-                  </div>
-                  <div class="dashboard-item__actions">
-                    <a class="btn btn--secondary btn--small" href="/harvest-lists/{{ item.id }}">Aç</a>
-                    <a class="btn btn--secondary btn--small" href="/harvest-lists/{{ item.id }}/collection">Toplama listesi</a>
-                    <a class="btn btn--secondary btn--small" href="/harvest-lists/{{ item.id }}/delivery">Teslim listesi</a>
-                  </div>
-                </li>
-              {% endfor %}
-            </ul>
-          {% else %}
-            <div class="empty-state"><p>Henüz hasat listeniz yok. İlk listenizi oluşturun.</p></div>
-          {% endif %}
+          {% for group in dashboard.producer_groups %}
+            <div class="dashboard-group">
+              <div class="dashboard-group__heading">
+                <div>
+                  <h3>{{ group.name }}</h3>
+                  <p class="muted">Teslim noktası: {{ group.pickup_point }} · Alma süresi: {{ group.pickup_window_days }} gün</p>
+                </div>
+                <a class="btn btn--secondary btn--small" href="/groups/{{ group.group_id }}/harvest-lists/new">Hasat listesi oluştur</a>
+              </div>
+              {% if group.lists %}
+                <ul class="dashboard-list">
+                  {% for item in group.lists %}
+                    {% set badge = 'badge badge--success' if item.status_label == 'Yayında' else ('badge badge--muted' if item.status_label == 'Taslak' else 'badge badge--danger') %}
+                    <li class="dashboard-item">
+                      <div class="dashboard-item__main">
+                        <div class="dashboard-item__title-row">
+                          <span class="{{ badge }}">{{ item.status_label }}</span>
+                          <span class="dashboard-item__meta">Son sipariş: {{ item.deadline_label }}</span>
+                        </div>
+                        {{ product_summary(item.products, item.product_count, "Bu listedeki ürünler") }}
+                      </div>
+                      <div class="dashboard-item__actions">
+                        <a class="btn btn--secondary btn--small" href="/harvest-lists/{{ item.id }}">Aç</a>
+                        <a class="btn btn--secondary btn--small" href="/harvest-lists/{{ item.id }}/collection">Toplama listesi</a>
+                        <a class="btn btn--secondary btn--small" href="/harvest-lists/{{ item.id }}/delivery">Teslim listesi</a>
+                      </div>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <div class="empty-state"><p>Bu grupta henüz hasat listeniz yok. İlk listenizi oluşturun.</p></div>
+              {% endif %}
+            </div>
+          {% endfor %}
         </section>
       {% endif %}
 
@@ -117,7 +126,7 @@
         <section class="dashboard-section" aria-labelledby="dashboard-consumer-title">
           <div class="section-heading">
             <h2 id="dashboard-consumer-title">Açık listeler</h2>
-            <p class="muted">Gruplarınızda siparişe açık hasat listelerine doğrudan gidin.</p>
+            <p class="muted">Tüketici olduğunuz gruplarda siparişe açık hasat listelerine doğrudan gidin.</p>
           </div>
           {% if dashboard.open_lists %}
             <ul class="dashboard-list">
@@ -129,6 +138,7 @@
                       <span>Üretici: {{ item.producer_name }}</span>
                       <span>Son sipariş: {{ item.deadline_label }}</span>
                     </span>
+                    {{ product_summary(item.products, item.product_count, "Bu listedeki ürünler") }}
                   </div>
                   <div class="dashboard-item__actions">
                     <a class="btn btn--small" href="/harvest-lists/{{ item.id }}/order">Sipariş ver</a>
@@ -155,6 +165,7 @@
                   <strong>{{ group.name }}</strong>
                   <span class="dashboard-item__meta">
                     <span>Teslim noktası: {{ group.pickup_point }}</span>
+                    <span>Alma süresi: {{ group.pickup_window_days }} gün</span>
                     {% if group.pending_applications %}
                       <span class="badge badge--warning">{{ group.pending_applications }} bekleyen başvuru</span>
                     {% endif %}
