@@ -115,6 +115,9 @@
   {% else %}
   <div class="empty-state">
     <p>Henüz kalem yok.</p>
+    {% if can_edit %}
+      <p class="empty-state__hint">Yukarıdaki formdan bir ürün seçip fiyat ve miktar girin.</p>
+    {% endif %}
   </div>
   {% endif %}
 </section>

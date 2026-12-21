@@ -12,12 +12,23 @@
       <ul id="notifications-list">
         {% for notification in notifications %}
           <li id="notification-{{ notification.id }}">
-            <div class="notification-card__body">
+            <div class="notification-card__body{% if not notification.is_read %} notification-card__body--unread{% endif %}">
               <p>Siparişiniz teslim noktasına bırakıldı.</p>
               <p>Teslim noktası: <span id="notification-{{ notification.id }}-pickup-point">{{ notification.pickup_point }}</span></p>
               {# Kullanılan ya da süresi dolan kod kayıttan silinir (K-029); o zaman satır gösterilmez. #}
               {% if notification.delivery_code %}
-                <p>Teslim kodu: <span id="notification-{{ notification.id }}-code" class="notification-card__code">{{ notification.delivery_code }}</span></p>
+                <div class="notification-card__code-row">
+                  <p>Teslim kodu: <span id="notification-{{ notification.id }}-code" class="notification-card__code">{{ notification.delivery_code }}</span></p>
+                  <button
+                    type="button"
+                    class="btn btn--secondary btn--small"
+                    data-copy-target="notification-{{ notification.id }}-code"
+                    data-copy-status="notification-{{ notification.id }}-copy-status"
+                    data-copy-message="Teslim kodu kopyalandı."
+                    data-copy-error-message="Kod kopyalanamadı; kodu elle seçebilirsiniz."
+                  >Kodu kopyala</button>
+                  <span id="notification-{{ notification.id }}-copy-status" class="copy-status" role="status" aria-live="polite"></span>
+                </div>
               {% endif %}
               {% if notification.deadline_label %}
                 <p>Alma süresinin bitişi: <span id="notification-{{ notification.id }}-deadline">{{ notification.deadline_label }}</span></p>

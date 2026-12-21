@@ -26,9 +26,10 @@
           </thead>
           <tbody>
             {% for row in harvest_lists %}
+              {% set list_badge = 'badge badge--success' if row.status_label == 'Yayında' else ('badge badge--muted' if row.status_label == 'Taslak' else 'badge badge--danger') %}
               <tr id="harvest-list-{{ row.id }}">
                 <td>{{ row.producer_name }}</td>
-                <td>{{ row.status_label }}</td>
+                <td><span class="{{ list_badge }}">{{ row.status_label }}</span></td>
                 <td>{{ row.order_deadline_label }}</td>
                 <td><a href="/harvest-lists/{{ row.id }}">Listeyi aç</a></td>
               </tr>

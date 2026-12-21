@@ -51,27 +51,53 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
           <fieldset
-            class="auth-form__fieldset"
+            class="auth-form__fieldset role-fieldset"
             aria-describedby="role-help{% if errors.get('role') %} role-error{% endif %}"
           >
             <legend>Katılım rolünüzü seçin</legend>
-            {% for value, label, description in role_options %}
-              <div class="auth-form__checkbox">
-                <input
-                  id="role_{{ value }}"
-                  name="role"
-                  type="radio"
-                  value="{{ value }}"
-                  {% if selected_role == value %}checked{% endif %}
-                  {% if errors.get('role') %}aria-invalid="true"{% endif %}
-                  required
-                >
-                <label for="role_{{ value }}">{{ label }} — {{ description }}</label>
-              </div>
-            {% endfor %}
             <p id="role-help" class="auth-form__hint">
               Tüketici olarak hemen katılabilirsiniz. Üretici başvuruları ise Grup Yöneticisinin onayıyla kabul edilir.
             </p>
+            <div class="role-picker">
+              {% for value, label, description in role_options %}
+                <div class="role-option">
+                  <input
+                    class="role-option__input"
+                    id="role_{{ value }}"
+                    name="role"
+                    type="radio"
+                    value="{{ value }}"
+                    {% if selected_role == value %}checked{% endif %}
+                    {% if errors.get('role') %}aria-invalid="true"{% endif %}
+                    required
+                  >
+                  <label class="role-option__label" for="role_{{ value }}">
+                    <span class="role-option__icon" aria-hidden="true">
+                      {% if value == 'consumer' %}
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M4 10h16l-1.4 9.5a1.5 1.5 0 0 1-1.5 1.3H6.9a1.5 1.5 0 0 1-1.5-1.3L4 10Z"/>
+                          <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+                          <path d="M9 14.5h6"/>
+                        </svg>
+                      {% else %}
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M12 21V11"/>
+                          <path d="M12 13c-4.2 0-7-2.1-7-5.5C8.2 7.5 12 9.6 12 13Z"/>
+                          <path d="M12 16c4.2 0 7-2.1 7-5.5C15.8 10.5 12 12.6 12 16Z"/>
+                        </svg>
+                      {% endif %}
+                    </span>
+                    <span class="role-option__content">
+                      <span class="role-option__title">{{ label }}</span>
+                      <span class="role-option__desc">{{ description }}</span>
+                      <span class="role-option__badge">
+                        {{ "Hemen katılabilirsiniz" if value == 'consumer' else "Grup Yöneticisi onayı gerekir" }}
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              {% endfor %}
+            </div>
             {% if errors.get('role') %}
               <p id="role-error" class="auth-form__error">{{ errors['role'] }}</p>
             {% endif %}

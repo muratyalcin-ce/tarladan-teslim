@@ -7,6 +7,14 @@
   <div class="page">
     <p class="back-link"><a href="/groups/{{ group_id }}">Gruba dön</a></p>
     <h1>Hasat listesi</h1>
+    {% if can_edit %}
+      <p class="lede">Taslak aşamasındasınız. Son sipariş zamanını belirleyin, ürünleri ekleyin ve yayınlayın.</p>
+      <ol class="workflow-steps" aria-label="Taslak adımları">
+        <li class="workflow-step workflow-step--active"><span>1</span> Son sipariş zamanı</li>
+        <li class="workflow-step{% if items %} workflow-step--active{% endif %}"><span>2</span> Ürünleri ekleyin{% if not items %} <em>(en az bir kalem)</em>{% endif %}</li>
+        <li class="workflow-step"><span>3</span> Listeyi yayınlayın</li>
+      </ol>
+    {% endif %}
 
     {# Tek alan hatasında router aynı iletiyi error'a da koyar; o durumda ileti yalnız alanın altında gösterilir. #}
     {% if error and error not in errors.values() %}
@@ -72,10 +80,22 @@
     {# Yayınlama düz form gönderimidir: başarıda sayfa yeniden yüklenir, formlar kalkar.
        Sayfanın tek birincil düğmesi budur; akışın sonunda, kalemlerin altında durur. #}
     {% if can_edit %}
-    <form class="form-actions" method="post" action="/harvest-lists/{{ list_id }}/publish">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button type="submit" class="btn">Listeyi yayınla</button>
-    </form>
+    <div class="publish-panel card">
+      <div class="publish-panel__copy">
+        <h2>Listeyi yayınlayın</h2>
+        <p class="muted">
+          {% if items %}
+            Yayınladığınızda tüketiciler bu listeyi görebilir ve sipariş verebilir. Yayındaki listeyi üretici olarak daha sonra değiştiremezsiniz.
+          {% else %}
+            Yayınlamadan önce en az bir ürün ekleyin.
+          {% endif %}
+        </p>
+      </div>
+      <form class="form-actions" method="post" action="/harvest-lists/{{ list_id }}/publish">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn">Listeyi yayınla</button>
+      </form>
+    </div>
     {% endif %}
   </div>
 {% endblock %}

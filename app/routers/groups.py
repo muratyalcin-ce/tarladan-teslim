@@ -15,6 +15,7 @@ from app.models.memberships import Membership
 from app.models.users import User
 from app.permissions import (
     ROLE_MANAGER,
+    ROLE_PRODUCER,
     build_login_url_for_request,
     require_active_member,
     require_group_manager,
@@ -168,6 +169,7 @@ async def group_detail_page(
     group = await get_group_with_pickup_days(db, group_id=membership.group_id)
 
     is_manager = membership.role == ROLE_MANAGER
+    is_producer = membership.role == ROLE_PRODUCER
     # Full invite URL (scheme + host) for the manager to share; behind nginx the
     # scheme comes from X-Forwarded-Proto (uvicorn proxy_headers, FORWARDED_ALLOW_IPS).
     invite_url = (
@@ -187,6 +189,7 @@ async def group_detail_page(
             "pickup_window_days": group.pickup_window_days,
             "pickup_day_labels": format_pickup_day_labels(group),
             "is_manager": is_manager,
+            "is_producer": is_producer,
             "role_label": get_role_label(membership.role),
             "invite_url": invite_url,
         },

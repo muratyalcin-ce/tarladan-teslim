@@ -63,9 +63,17 @@
       }
       const text = source.textContent.trim();
       const status = document.getElementById(copyButton.dataset.copyStatus);
-      const copied = () => showCopyStatus(status, "Davet bağlantısı kopyalandı.");
+      const copied = () =>
+        showCopyStatus(
+          status,
+          copyButton.dataset.copyMessage || "Davet bağlantısı kopyalandı.",
+        );
       const failed = () =>
-        showCopyStatus(status, "Bağlantı kopyalanamadı; bağlantıyı elle seçebilirsiniz.");
+        showCopyStatus(
+          status,
+          copyButton.dataset.copyErrorMessage ||
+            "Bağlantı kopyalanamadı; bağlantıyı elle seçebilirsiniz.",
+        );
 
       if (navigator.clipboard && window.isSecureContext) {
         navigator.clipboard.writeText(text).then(copied).catch(failed);
@@ -96,6 +104,33 @@
     const openMenu = document.querySelector(".user-menu[open]");
     if (openMenu && !openMenu.contains(target)) {
       openMenu.removeAttribute("open");
+    }
+  });
+
+  document.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+
+    const stepButton = target.closest("[data-quantity-step]");
+    if (stepButton) {
+      const control = stepButton.closest(".quantity-control");
+      const input = control && control.querySelector("[data-quantity-input]");
+      if (!input || input.hasAttribute("readonly")) {
+        return;
+      }
+      const step = Number.parseInt(stepButton.dataset.quantityStep || "0", 10);
+      const current = Number.parseInt(input.value || "0", 10);
+      const min = Number.parseInt(input.getAttribute("min") || "0", 10);
+      const max = Number.parseInt(input.getAttribute("max") || "999999", 10);
+      if (!Number.isFinite(step) || !Number.isFinite(current)) {
+        return;
+      }
+      const next = Math.min(Math.max(current + step, min), max);
+      input.value = String(next);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
     }
   });
 
