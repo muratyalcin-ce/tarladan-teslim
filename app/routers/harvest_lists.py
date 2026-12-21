@@ -276,6 +276,7 @@ async def group_harvest_lists_page(
             "producer_name": row["producer_name"],
             "status_label": get_status_label(row["status"], row["order_deadline"], now),
             "order_deadline_label": format_order_deadline(row["order_deadline"]),
+            "is_owner": (role == ROLE_PRODUCER and row["producer_membership_id"] == membership_id),
         }
         for row in await list_group_harvest_lists(db, group_id)
         if can_view_harvest_list(

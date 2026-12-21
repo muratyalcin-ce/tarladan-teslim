@@ -119,6 +119,7 @@ async def list_user_groups(db: AsyncSession, *, user_id: int) -> list[dict]:
             Group.pickup_point,
             Group.pickup_window_days,
             Membership.role,
+            Membership.id.label("membership_id"),
         )
         .join(Membership, Membership.group_id == Group.id)
         .where(
@@ -133,6 +134,7 @@ async def list_user_groups(db: AsyncSession, *, user_id: int) -> list[dict]:
             "name": row.name,
             "pickup_point": row.pickup_point,
             "pickup_window_days": row.pickup_window_days,
+            "membership_id": row.membership_id,
             "role": row.role,
             "role_label": get_role_label(row.role),
         }

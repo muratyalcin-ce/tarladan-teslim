@@ -77,6 +77,103 @@
           </a>
         </nav>
       </section>
+
+      {% if dashboard and dashboard.producer_groups %}
+        <section class="dashboard-section" aria-labelledby="dashboard-producer-title">
+          <div class="dashboard-heading">
+            <div class="section-heading">
+              <h2 id="dashboard-producer-title">Hasat listelerim</h2>
+              <p class="muted">Listelerinizi açın, toplama ve teslim sayfalarına doğrudan gidin.</p>
+            </div>
+            <a class="btn btn--secondary btn--small" href="{% if dashboard.producer_groups | length == 1 %}/groups/{{ dashboard.producer_groups[0].group_id }}/harvest-lists/new{% else %}/groups{% endif %}">Hasat listesi oluştur</a>
+          </div>
+          {% if dashboard.producer_lists %}
+            <ul class="dashboard-list">
+              {% for item in dashboard.producer_lists %}
+                {% set badge = 'badge badge--success' if item.status_label == 'Yayında' else ('badge badge--muted' if item.status_label == 'Taslak' else 'badge badge--danger') %}
+                <li class="dashboard-item">
+                  <div class="dashboard-item__main">
+                    <strong>{{ item.group_name }}</strong>
+                    <span class="dashboard-item__meta">
+                      <span class="{{ badge }}">{{ item.status_label }}</span>
+                      <span>Son sipariş: {{ item.deadline_label }}</span>
+                    </span>
+                  </div>
+                  <div class="dashboard-item__actions">
+                    <a class="btn btn--secondary btn--small" href="/harvest-lists/{{ item.id }}">Aç</a>
+                    <a class="btn btn--secondary btn--small" href="/harvest-lists/{{ item.id }}/collection">Toplama listesi</a>
+                    <a class="btn btn--secondary btn--small" href="/harvest-lists/{{ item.id }}/delivery">Teslim listesi</a>
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <div class="empty-state"><p>Henüz hasat listeniz yok. İlk listenizi oluşturun.</p></div>
+          {% endif %}
+        </section>
+      {% endif %}
+
+      {% if dashboard and dashboard.consumer_groups %}
+        <section class="dashboard-section" aria-labelledby="dashboard-consumer-title">
+          <div class="section-heading">
+            <h2 id="dashboard-consumer-title">Açık listeler</h2>
+            <p class="muted">Gruplarınızda siparişe açık hasat listelerine doğrudan gidin.</p>
+          </div>
+          {% if dashboard.open_lists %}
+            <ul class="dashboard-list">
+              {% for item in dashboard.open_lists %}
+                <li class="dashboard-item">
+                  <div class="dashboard-item__main">
+                    <strong>{{ item.group_name }}</strong>
+                    <span class="dashboard-item__meta">
+                      <span>Üretici: {{ item.producer_name }}</span>
+                      <span>Son sipariş: {{ item.deadline_label }}</span>
+                    </span>
+                  </div>
+                  <div class="dashboard-item__actions">
+                    <a class="btn btn--small" href="/harvest-lists/{{ item.id }}/order">Sipariş ver</a>
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <div class="empty-state"><p>Şu anda açık hasat listesi yok.</p></div>
+          {% endif %}
+        </section>
+      {% endif %}
+
+      {% if dashboard and dashboard.managed_groups %}
+        <section class="dashboard-section" aria-labelledby="dashboard-manager-title">
+          <div class="section-heading">
+            <h2 id="dashboard-manager-title">Yönettiğim gruplar</h2>
+            <p class="muted">Başvuruları, alınmayan siparişleri ve grup ayarlarını doğrudan yönetin.</p>
+          </div>
+          <ul class="dashboard-list">
+            {% for group in dashboard.managed_groups %}
+              <li class="dashboard-item dashboard-item--group">
+                <div class="dashboard-item__main">
+                  <strong>{{ group.name }}</strong>
+                  <span class="dashboard-item__meta">
+                    <span>Teslim noktası: {{ group.pickup_point }}</span>
+                    {% if group.pending_applications %}
+                      <span class="badge badge--warning">{{ group.pending_applications }} bekleyen başvuru</span>
+                    {% endif %}
+                    {% if group.uncollected_orders %}
+                      <span class="badge badge--danger">{{ group.uncollected_orders }} alınmayan sipariş</span>
+                    {% endif %}
+                  </span>
+                </div>
+                <div class="dashboard-item__actions">
+                  <a class="btn btn--secondary btn--small" href="/groups/{{ group.group_id }}/applications">Başvurular</a>
+                  <a class="btn btn--secondary btn--small" href="/groups/{{ group.group_id }}/uncollected">Alınmayan Siparişler</a>
+                  <a class="btn btn--secondary btn--small" href="/groups/{{ group.group_id }}/settings">Grup ayarları</a>
+                  <a class="btn btn--secondary btn--small" href="/groups/{{ group.group_id }}/harvest-lists">Hasat listeleri</a>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
     {% else %}
       <section class="steps-section" aria-labelledby="home-steps-title">
         <div class="section-heading">
