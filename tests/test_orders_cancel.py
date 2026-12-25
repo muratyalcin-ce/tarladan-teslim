@@ -7,9 +7,11 @@ sipariş zamanına taşınır. Eşzamanlı okuma test_orders_concurrency.py'dedi
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import update
 from sqlalchemy.exc import DataError
 
 from app.errors import UNEXPECTED_ERROR_MESSAGE
+from app.models.orders import Order
 from app.services import harvest_lists as harvest_service
 from app.services import orders as orders_service
 from tests.order_helpers import (
@@ -189,8 +191,18 @@ async def test_deadline_boundary(
     expected_status,
     expected_remaining,
 ):
-    """FR-4.6.31, FR-4.10.17: now ≥ deadline iptal eder; 1 dk önce iptal yok."""
+    """Liste son sipariş sınırı: now ≥ deadline iptal eder; 1 dk önce iptal yok.
+
+    Sipariş son sipariş zamanına yakın oluşturulmuş gibi created_at ayarlanır;
+    30 dakikalık ödeme penceresi bu sınırın önüne geçmez.
+    """
     setup = await _ordered_setup(async_client, db_session)
+    await db_session.execute(
+        update(Order)
+        .where(Order.id == setup["order_id"])
+        .values(created_at=OPEN_DEADLINE - timedelta(minutes=10))
+    )
+    await db_session.commit()
     _move_time(monkeypatch, OPEN_DEADLINE + offset)
 
     response = await _get_orders(async_client, setup)

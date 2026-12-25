@@ -24,7 +24,6 @@ from app.models.harvest_lists import HarvestList
 from app.models.memberships import Membership
 from app.models.notifications import Notification
 from app.models.orders import Order
-from app.permissions import is_harvest_list_closed
 from app.services import harvest_lists as harvest_service
 from app.services.orders import (
     ORDER_STATUS_PAID,
@@ -33,6 +32,7 @@ from app.services.orders import (
     ORDER_STATUS_READY_FOR_PICKUP,
     OrderCancelError,
     cancel_expired_orders,
+    is_pending_order_expired,
 )
 
 logger = logging.getLogger(__name__)
@@ -80,11 +80,12 @@ def ready_conflict_message(status: str) -> str | None:
 
 
 async def _lock_order(db: AsyncSession, order_id: int):
-    """Yalnız sipariş satırını kilitler; durumunu ve listesinin kapanma bilgisini okur."""
+    """Yalnız sipariş satırını kilitler; durumunu, oluşturulma zamanını ve liste bilgisini okur."""
     return (
         await db.execute(
             select(
                 Order.status,
+                Order.created_at,
                 HarvestList.status.label("list_status"),
                 HarvestList.order_deadline,
             )
@@ -170,8 +171,8 @@ async def mark_order_ready(
     """Ödendi → teslimata hazır; alma süresi, kod ve bildirim tek işlemde (FR-4.8.19).
 
     Sipariş satırı kilitlidir: eşzamanlı ikinci istek bekler, sonra 409 alır ve yeni
-    kod üretilmez (FR-4.8.20). Liste kapanmışsa ödeme bekleyen sipariş önce iptal
-    edilir. Kilit sırası orders → diğerleri.
+    kod üretilmez (FR-4.8.20). Ödeme süresi (30 dk ya da liste sonu) dolmuşsa ödeme
+    bekleyen sipariş önce iptal edilir. Kilit sırası orders → diğerleri.
     """
     now = now or harvest_service.utc_now()
     try:
@@ -180,8 +181,11 @@ async def mark_order_ready(
             await db.rollback()
             return ReadyResult(error=UNEXPECTED_ERROR_MESSAGE)
 
-        if row.status == ORDER_STATUS_PENDING_PAYMENT and is_harvest_list_closed(
-            status=row.list_status, order_deadline=row.order_deadline, now=now
+        if row.status == ORDER_STATUS_PENDING_PAYMENT and is_pending_order_expired(
+            order_created_at=row.created_at,
+            list_status=row.list_status,
+            order_deadline=row.order_deadline,
+            now=now,
         ):
             # Aynı işlemde çalışır (kilit bizdedir) ve commit eder.
             await cancel_expired_orders(db, order_id=order_id, now=now)
