@@ -1,8 +1,9 @@
 """Create repeatable demo data for local demos, screenshots and pilot practice.
 
 The script is idempotent: existing demo users, memberships, group, catalog
-products and open harvest list are reused. The password is read from
-``DEMO_PASSWORD`` so no credential is stored in the repository.
+products, this week's open harvest list and last week's closed harvest list are
+reused. The password is read from ``DEMO_PASSWORD`` so no credential is stored
+in the repository.
 
 Run through ``make demo-seed`` (or ``uv run python -m scripts.seed_demo`` with
 ``DATABASE_URL`` pointing at the target database and ``DEMO_PASSWORD`` set).
@@ -16,7 +17,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import SessionLocal
@@ -56,6 +57,14 @@ DEMO_PICKUP_POINT = "Demo Teslim Noktası"
 DEMO_PICKUP_DAYS = (1, 4)
 DEMO_PICKUP_WINDOW_DAYS = 7
 
+# İki haftalık demo döngüsü: geçen haftanın kapanmış listesi ve bu haftanın açık listesi.
+DEMO_LAST_WEEK_DEADLINE_OFFSET = timedelta(days=9)
+DEMO_OPEN_DEADLINE_OFFSET = timedelta(days=7)
+DEMO_LAST_WEEK_CREATED_AT_OFFSET = timedelta(days=16)
+DEMO_LAST_WEEK_ORDER_CREATED_AT_OFFSET = timedelta(days=15)
+DEMO_OPEN_CREATED_AT_OFFSET = timedelta(days=1)
+DEMO_OPEN_ORDER_CREATED_AT_OFFSET = timedelta(hours=12)
+
 # (e-mail, display name, role)
 DEMO_ACCOUNTS: tuple[tuple[str, str, str], ...] = (
     ("demo-yonetici@example.com", "Demo Yönetici", ROLE_MANAGER),
@@ -78,6 +87,7 @@ class DemoSeedSummary:
     group_id: int
     invite_code: str
     harvest_list_id: int
+    last_week_harvest_list_id: int
     producer_membership_id: int
     demo_orders_created: int
     accounts: tuple[tuple[str, str, str], ...]
@@ -179,21 +189,25 @@ async def _create_demo_order(
     lines: list[tuple[HarvestListItem, str, int]],
     status: str,
     payment_status: str,
+    created_at: datetime | None = None,
     ready_at: datetime | None = None,
     pickup_deadline: datetime | None = None,
     picked_up_at: datetime | None = None,
 ) -> Order:
     total = sum((item.price * quantity for item, _, quantity in lines), Decimal("0.00"))
-    order = Order(
-        harvest_list_id=harvest_list.id,
-        consumer_membership_id=membership.id,
-        status=status,
-        payment_status=payment_status,
-        total_amount=total,
-        ready_at=ready_at,
-        pickup_deadline=pickup_deadline,
-        picked_up_at=picked_up_at,
-    )
+    order_values: dict = {
+        "harvest_list_id": harvest_list.id,
+        "consumer_membership_id": membership.id,
+        "status": status,
+        "payment_status": payment_status,
+        "total_amount": total,
+        "ready_at": ready_at,
+        "pickup_deadline": pickup_deadline,
+        "picked_up_at": picked_up_at,
+    }
+    if created_at is not None:
+        order_values["created_at"] = created_at
+    order = Order(**order_values)
     db.add(order)
     await db.flush()
 
@@ -213,7 +227,35 @@ async def _create_demo_order(
     return order
 
 
-async def _create_active_demo_code(db: AsyncSession, *, order_id: int, expires_at: datetime) -> str:
+async def _delete_demo_order(db: AsyncSession, *, order_id: int) -> None:
+    """Remove a demo order and restore its ordered quantities to the list items."""
+    lines = (
+        await db.execute(
+            select(OrderItem.harvest_list_item_id, OrderItem.quantity).where(
+                OrderItem.order_id == order_id
+            )
+        )
+    ).all()
+    for item_id, quantity in lines:
+        await db.execute(
+            update(HarvestListItem)
+            .where(HarvestListItem.id == item_id)
+            .values(quantity_available=HarvestListItem.quantity_available + quantity)
+            .execution_options(synchronize_session=False)
+        )
+    await db.execute(delete(Notification).where(Notification.order_id == order_id))
+    await db.execute(delete(DeliveryCode).where(DeliveryCode.order_id == order_id))
+    await db.execute(delete(OrderItem).where(OrderItem.order_id == order_id))
+    await db.execute(delete(Order).where(Order.id == order_id))
+
+
+async def _create_active_demo_code(
+    db: AsyncSession,
+    *,
+    order_id: int,
+    expires_at: datetime,
+    created_at: datetime | None = None,
+) -> str:
     for _ in range(10):
         code = generate_delivery_code()
         code_hash = hash_delivery_code(code)
@@ -224,15 +266,33 @@ async def _create_active_demo_code(db: AsyncSession, *, order_id: int, expires_a
             )
         )
         if existing is None:
-            db.add(
-                DeliveryCode(
-                    order_id=order_id,
-                    code_hash=code_hash,
-                    expires_at=expires_at,
-                )
-            )
+            values: dict = {
+                "order_id": order_id,
+                "code_hash": code_hash,
+                "expires_at": expires_at,
+            }
+            if created_at is not None:
+                values["created_at"] = created_at
+            db.add(DeliveryCode(**values))
             return code
     raise RuntimeError("Could not generate a unique demo delivery code.")
+
+
+async def _ensure_demo_items(
+    db: AsyncSession, *, harvest_list: HarvestList
+) -> dict[str, HarvestListItem]:
+    items_by_name: dict[str, HarvestListItem] = {}
+    for name, unit, price, quantity in DEMO_CATALOG:
+        product = await _ensure_catalog_product(db, name=name, unit=unit)
+        items_by_name[name] = await _ensure_harvest_item(
+            db,
+            harvest_list=harvest_list,
+            product=product,
+            unit=unit,
+            price=price,
+            quantity=quantity,
+        )
+    return items_by_name
 
 
 async def seed_demo(db: AsyncSession, *, password: str) -> DemoSeedSummary:
@@ -275,7 +335,15 @@ async def seed_demo(db: AsyncSession, *, password: str) -> DemoSeedSummary:
         )
 
     producer_membership = memberships_by_email[DEMO_ACCOUNTS[1][0]]
+    consumer1 = memberships_by_email[DEMO_ACCOUNTS[2][0]]
+    consumer2 = memberships_by_email[DEMO_ACCOUNTS[3][0]]
+    consumer3 = memberships_by_email[DEMO_ACCOUNTS[4][0]]
+    consumer1_user = users_by_email[DEMO_ACCOUNTS[2][0]]
+    consumer2_user = users_by_email[DEMO_ACCOUNTS[3][0]]
+    consumer3_user = users_by_email[DEMO_ACCOUNTS[4][0]]
     now = datetime.now(UTC)
+
+    # Bu haftanın açık listesi; eski demo verisindeki fazla siparişler temizlenir.
     harvest_list = await db.scalar(
         select(HarvestList)
         .where(
@@ -290,33 +358,32 @@ async def seed_demo(db: AsyncSession, *, password: str) -> DemoSeedSummary:
         harvest_list = HarvestList(
             group_id=group.id,
             producer_membership_id=producer_membership.id,
-            order_deadline=now + timedelta(days=7),
+            order_deadline=now + DEMO_OPEN_DEADLINE_OFFSET,
             status=LIST_STATUS_PUBLISHED,
+            created_at=now - DEMO_OPEN_CREATED_AT_OFFSET,
         )
         db.add(harvest_list)
         await db.flush()
 
-    items_by_name: dict[str, HarvestListItem] = {}
-    for name, unit, price, quantity in DEMO_CATALOG:
-        product = await _ensure_catalog_product(db, name=name, unit=unit)
-        items_by_name[name] = await _ensure_harvest_item(
-            db,
-            harvest_list=harvest_list,
-            product=product,
-            unit=unit,
-            price=price,
-            quantity=quantity,
-        )
+    items_by_name = await _ensure_demo_items(db, harvest_list=harvest_list)
 
     demo_orders_created = 0
+    extra_order_ids = list(
+        await db.scalars(
+            select(Order.id).where(
+                Order.harvest_list_id == harvest_list.id,
+                Order.status.not_in((ORDER_STATUS_PENDING_PAYMENT, ORDER_STATUS_PAID)),
+            )
+        )
+    )
+    for order_id in extra_order_ids:
+        await _delete_demo_order(db, order_id=order_id)
+
     existing_order = await db.scalar(
         select(Order.id).where(Order.harvest_list_id == harvest_list.id).limit(1)
     )
     if existing_order is None:
-        consumer1 = memberships_by_email[DEMO_ACCOUNTS[2][0]]
-        consumer2 = memberships_by_email[DEMO_ACCOUNTS[3][0]]
-        consumer3 = memberships_by_email[DEMO_ACCOUNTS[4][0]]
-
+        open_order_created_at = now - DEMO_OPEN_ORDER_CREATED_AT_OFFSET
         await _create_demo_order(
             db,
             harvest_list=harvest_list,
@@ -324,6 +391,7 @@ async def seed_demo(db: AsyncSession, *, password: str) -> DemoSeedSummary:
             lines=[(items_by_name["Domates"], "Domates", 1)],
             status=ORDER_STATUS_PENDING_PAYMENT,
             payment_status=PAYMENT_STATUS_UNPAID,
+            created_at=open_order_created_at,
         )
         await _create_demo_order(
             db,
@@ -335,17 +403,113 @@ async def seed_demo(db: AsyncSession, *, password: str) -> DemoSeedSummary:
             ],
             status=ORDER_STATUS_PAID,
             payment_status=PAYMENT_STATUS_PAID,
+            created_at=open_order_created_at,
         )
+        demo_orders_created += 2
 
-        ready_at = now - timedelta(hours=2)
-        ready_deadline = now + timedelta(days=group.pickup_window_days)
-        ready_order = await _create_demo_order(
+    # Geçen haftanın kapanmış listesi.
+    last_week_list = await db.scalar(
+        select(HarvestList)
+        .where(
+            HarvestList.group_id == group.id,
+            HarvestList.producer_membership_id == producer_membership.id,
+            HarvestList.status == LIST_STATUS_PUBLISHED,
+            HarvestList.order_deadline <= now - timedelta(days=8),
+        )
+        .order_by(HarvestList.id.desc())
+    )
+    if last_week_list is None:
+        last_week_list = HarvestList(
+            group_id=group.id,
+            producer_membership_id=producer_membership.id,
+            order_deadline=now - DEMO_LAST_WEEK_DEADLINE_OFFSET,
+            status=LIST_STATUS_PUBLISHED,
+            created_at=now - DEMO_LAST_WEEK_CREATED_AT_OFFSET,
+        )
+        db.add(last_week_list)
+        await db.flush()
+
+    last_week_items = await _ensure_demo_items(db, harvest_list=last_week_list)
+    existing_last_week_order = await db.scalar(
+        select(Order.id).where(Order.harvest_list_id == last_week_list.id).limit(1)
+    )
+    if existing_last_week_order is None:
+        last_week_order_created_at = now - DEMO_LAST_WEEK_ORDER_CREATED_AT_OFFSET
+        old_ready_at = now - timedelta(days=8)
+        old_pickup_deadline = old_ready_at + timedelta(days=DEMO_PICKUP_WINDOW_DAYS)
+
+        # Demo Tüketici 2: almaya gelmedi (Alınmadı), kodu süresi dolunca temizlenmiş.
+        uncollected_order = await _create_demo_order(
             db,
-            harvest_list=harvest_list,
-            membership=consumer3,
-            lines=[(items_by_name["Marul"], "Marul", 1)],
+            harvest_list=last_week_list,
+            membership=consumer2,
+            lines=[(last_week_items["Salatalık"], "Salatalık", 1)],
             status=ORDER_STATUS_READY_FOR_PICKUP,
             payment_status=PAYMENT_STATUS_PAID,
+            created_at=last_week_order_created_at,
+            ready_at=old_ready_at,
+            pickup_deadline=old_pickup_deadline,
+        )
+        await _create_active_demo_code(
+            db,
+            order_id=uncollected_order.id,
+            expires_at=old_pickup_deadline,
+            created_at=old_ready_at,
+        )
+        db.add(
+            Notification(
+                user_id=consumer2_user.id,
+                order_id=uncollected_order.id,
+                delivery_code=None,
+                created_at=old_ready_at,
+            )
+        )
+
+        # Demo Tüketici 1: teslim aldı (toplandı), kodu kullanıldı ve temizlendi.
+        picked_up_at = now - timedelta(days=2)
+        collected_order = await _create_demo_order(
+            db,
+            harvest_list=last_week_list,
+            membership=consumer1,
+            lines=[(last_week_items["Domates"], "Domates", 1)],
+            status=ORDER_STATUS_PICKED_UP,
+            payment_status=PAYMENT_STATUS_PAID,
+            created_at=last_week_order_created_at,
+            ready_at=old_ready_at,
+            pickup_deadline=old_pickup_deadline,
+            picked_up_at=picked_up_at,
+        )
+        collected_code = generate_delivery_code()
+        db.add(
+            DeliveryCode(
+                order_id=collected_order.id,
+                code_hash=hash_delivery_code(collected_code),
+                expires_at=old_pickup_deadline,
+                used_at=picked_up_at,
+                created_at=old_ready_at,
+            )
+        )
+        db.add(
+            Notification(
+                user_id=consumer1_user.id,
+                order_id=collected_order.id,
+                delivery_code=None,
+                created_at=old_ready_at,
+                read_at=picked_up_at,
+            )
+        )
+
+        # Demo Tüketici 3: teslimata hazır, kodu hâlâ okunabilir.
+        ready_at = now - timedelta(hours=2)
+        ready_deadline = ready_at + timedelta(days=DEMO_PICKUP_WINDOW_DAYS)
+        ready_order = await _create_demo_order(
+            db,
+            harvest_list=last_week_list,
+            membership=consumer3,
+            lines=[(last_week_items["Marul"], "Marul", 1)],
+            status=ORDER_STATUS_READY_FOR_PICKUP,
+            payment_status=PAYMENT_STATUS_PAID,
+            created_at=last_week_order_created_at,
             ready_at=ready_at,
             pickup_deadline=ready_deadline,
         )
@@ -353,62 +517,24 @@ async def seed_demo(db: AsyncSession, *, password: str) -> DemoSeedSummary:
             db,
             order_id=ready_order.id,
             expires_at=ready_deadline,
+            created_at=ready_at,
         )
         db.add(
             Notification(
-                user_id=users_by_email[DEMO_ACCOUNTS[4][0]].id,
+                user_id=consumer3_user.id,
                 order_id=ready_order.id,
                 delivery_code=ready_code,
+                created_at=ready_at,
             )
         )
-
-        picked_up_at = now - timedelta(days=2)
-        picked_order = await _create_demo_order(
-            db,
-            harvest_list=harvest_list,
-            membership=consumer1,
-            lines=[(items_by_name["Domates"], "Domates", 1)],
-            status=ORDER_STATUS_PICKED_UP,
-            payment_status=PAYMENT_STATUS_PAID,
-            ready_at=picked_up_at - timedelta(hours=1),
-            pickup_deadline=picked_up_at + timedelta(days=1),
-            picked_up_at=picked_up_at,
-        )
-        picked_code = generate_delivery_code()
-        db.add(
-            DeliveryCode(
-                order_id=picked_order.id,
-                code_hash=hash_delivery_code(picked_code),
-                expires_at=picked_up_at + timedelta(days=1),
-                used_at=picked_up_at,
-            )
-        )
-        db.add(
-            Notification(
-                user_id=users_by_email[DEMO_ACCOUNTS[2][0]].id,
-                order_id=picked_order.id,
-                delivery_code=None,
-                read_at=picked_up_at,
-            )
-        )
-
-        await _create_demo_order(
-            db,
-            harvest_list=harvest_list,
-            membership=consumer2,
-            lines=[(items_by_name["Salatalık"], "Salatalık", 1)],
-            status=ORDER_STATUS_READY_FOR_PICKUP,
-            payment_status=PAYMENT_STATUS_PAID,
-            ready_at=now - timedelta(days=8),
-            pickup_deadline=now - timedelta(days=1),
-        )
-        demo_orders_created = 5
+        demo_orders_created += 3
 
     await db.commit()
     return DemoSeedSummary(
         group_id=group.id,
         invite_code=group.invite_code,
         harvest_list_id=harvest_list.id,
+        last_week_harvest_list_id=last_week_list.id,
         producer_membership_id=producer_membership.id,
         demo_orders_created=demo_orders_created,
         accounts=DEMO_ACCOUNTS,
@@ -537,6 +663,7 @@ async def _main() -> int:
     print(f"Group: {DEMO_GROUP_NAME} (id={summary.group_id})")
     print(f"Invite link: /join/{summary.invite_code}")
     print(f"Open harvest list: /harvest-lists/{summary.harvest_list_id}")
+    print(f"Last week's closed harvest list: /harvest-lists/{summary.last_week_harvest_list_id}")
     if summary.demo_orders_created:
         print(f"Sample orders: {summary.demo_orders_created} created")
     else:
