@@ -127,8 +127,10 @@ async def _render_detail_page(
     (FR-4.8.1).
 
     The header is read with a fresh query, so an object expired by a rollback
-    is never touched.
+    is never touched. Read-time cancellation runs before any remaining quantity
+    is read, on open and closed lists alike.
     """
+    await run_read_time_cancel(db, harvest_list_id=list_id)
     header = await get_list_header(db, list_id)
     context = items_context or await _items_context(
         db, list_id, can_edit=can_edit, can_remove=can_remove
@@ -171,6 +173,7 @@ async def _render_items(
     item_error: str | None = None,
 ) -> HTMLResponse:
     """Return only the item section for htmx, the whole list page otherwise (FR-4.5.18)."""
+    await run_read_time_cancel(db, harvest_list_id=list_id)
     context = await _items_context(
         db,
         list_id,
@@ -314,9 +317,6 @@ async def harvest_list_detail_page(
     Edit forms only for the owner on a draft; "Kaldır" only for the manager on a
     published, open list; everyone else sees it read-only.
     """
-    if access.is_closed:
-        # Read-time cancel before the remaining quantities are read (FR-4.6.31).
-        await run_read_time_cancel(db, harvest_list_id=access.list_id)
     return await _render_detail_page(
         request,
         db,

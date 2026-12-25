@@ -104,7 +104,9 @@
         aria-live="polite"
       >{{ total_label }}</span></p>
 
-      <button type="submit">Siparişi ver</button>
+      {% if not limit_reached %}
+        <button type="submit">Siparişi ver</button>
+      {% endif %}
     </form>
     {% endif %}
   </div>

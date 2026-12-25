@@ -22,6 +22,7 @@ from app.services.orders import (
     ORDER_CLOSED_MESSAGE,
     ORDER_NO_QUANTITY_MESSAGE,
     PAYMENT_SIMULATION_MESSAGE,
+    UNPAID_ORDER_LIMIT_MESSAGE,
     OrderCancelError,
     OrderForm,
     cancel_expired_orders,
@@ -29,6 +30,7 @@ from app.services.orders import (
     create_order,
     get_order_status,
     get_order_summary,
+    has_reached_unpaid_limit,
     list_order_items,
     list_user_orders,
     parse_order_form,
@@ -77,6 +79,7 @@ def _render_form(
     field_errors: dict[str, str] | None = None,
     error: str | None = None,
     status_code: int = status.HTTP_200_OK,
+    limit_reached: bool = False,
 ) -> HTMLResponse:
     """Order form; on 422/409 the entered values and the checkbox are kept (FR-4.6.8)."""
     form = form or OrderForm()
@@ -91,6 +94,7 @@ def _render_form(
             "acknowledged": form.acknowledged,
             "field_errors": field_errors if field_errors is not None else form.field_errors,
             "error": error if error is not None else form.error,
+            "limit_reached": limit_reached,
             # Server-computed total of the valid quantities (FR-4.6.6, FR-4.6.14).
             "total_label": format_price_tr(compute_total(items, form.quantities)),
         },
@@ -106,13 +110,27 @@ async def order_page(
     access: Annotated[HarvestListAccess, Depends(require_order_consumer)],
 ):
     """Order form for an active consumer on a published, open list (FR-4.6.1 – FR-4.6.7)."""
+    list_id = access.list_id
+    # Okuma anında iptal açık listelerde de çalışır; kalan miktarlar bundan sonra okunur.
+    await run_read_time_cancel(db, harvest_list_id=list_id)
     if access.is_closed:
-        await run_read_time_cancel(db, harvest_list_id=access.list_id)
         return _render_closed(
             request, status_code=status.HTTP_409_CONFLICT, error=ORDER_CLOSED_MESSAGE
         )
-    items = await list_order_items(db, access.list_id)
-    return _render_form(request, list_id=access.list_id, items=items)
+    items = await list_order_items(db, list_id)
+    if await has_reached_unpaid_limit(
+        db,
+        harvest_list_id=list_id,
+        consumer_membership_id=access.membership_id,
+    ):
+        return _render_form(
+            request,
+            list_id=list_id,
+            items=items,
+            error=UNPAID_ORDER_LIMIT_MESSAGE,
+            limit_reached=True,
+        )
+    return _render_form(request, list_id=list_id, items=items)
 
 
 @router.get("/harvest-lists/{list_id}/order/total", response_class=HTMLResponse)
@@ -127,6 +145,8 @@ async def order_total(
     the page is not reloaded. Invalid quantities count as zero; the full form
     still validates them on submit. A closed list returns 409 and no total.
     """
+    # Okuma anında iptal, kalan miktarlar okunmadan önce (açık listelerde de).
+    await run_read_time_cancel(db, harvest_list_id=access.list_id)
     if access.is_closed:
         return HTMLResponse(status_code=status.HTTP_409_CONFLICT, headers=NO_STORE_HEADERS)
 
@@ -153,10 +173,13 @@ async def order_submit(
     """Validate and create the order; success redirects to the payment page (FR-4.6.8 – 4.6.18).
 
     Plain form POST (POST/Redirect/GET). Order of checks after the permission
-    dependency (404, 403): CSRF 403, closed 409, form 422, stock 409.
+    dependency (404, 403): CSRF 403, closed 409, unpaid limit 409, form 422,
+    stock 409.
     """
     list_id = access.list_id
     membership_id = access.membership_id
+    # İptal, kapalı/açık bütün listelerde ve biçim doğrulamasından önce kalıcı olur.
+    await run_read_time_cancel(db, harvest_list_id=list_id)
     # Field names depend on the item ids (quantity_{id}), so the form is read directly.
     submitted = await request.form()
     csrf_token = submitted.get("csrf_token")
@@ -176,13 +199,26 @@ async def order_submit(
         )
 
     if access.is_closed:
-        await run_read_time_cancel(db, harvest_list_id=list_id)
         return _render_closed(
             request, status_code=status.HTTP_409_CONFLICT, error=ORDER_CLOSED_MESSAGE
         )
 
     items = await list_order_items(db, list_id)
     form = parse_order_form([item["id"] for item in items], submitted)
+    if await has_reached_unpaid_limit(
+        db,
+        harvest_list_id=list_id,
+        consumer_membership_id=membership_id,
+    ):
+        return _render_form(
+            request,
+            list_id=list_id,
+            items=items,
+            form=form,
+            error=UNPAID_ORDER_LIMIT_MESSAGE,
+            status_code=status.HTTP_409_CONFLICT,
+            limit_reached=True,
+        )
     if form.has_errors:
         return _render_form(
             request,
@@ -198,6 +234,17 @@ async def order_submit(
         consumer_membership_id=membership_id,
         quantities=form.quantities,
     )
+
+    if result.limit_reached:
+        return _render_form(
+            request,
+            list_id=list_id,
+            items=await list_order_items(db, list_id),
+            form=form,
+            error=UNPAID_ORDER_LIMIT_MESSAGE,
+            status_code=status.HTTP_409_CONFLICT,
+            limit_reached=True,
+        )
 
     if result.conflict:
         # Show the current remaining quantities next to the messages (FR-4.6.11).
@@ -277,6 +324,7 @@ async def payment_page(
             "order_id": order_id,
             "items": summary["items"],
             "total_label": summary["total_label"],
+            "payment_deadline_label": summary["payment_deadline_label"],
             "simulation_message": PAYMENT_SIMULATION_MESSAGE,
         },
         headers=NO_STORE_HEADERS,

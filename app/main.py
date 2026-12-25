@@ -25,7 +25,9 @@ from app.routers import (
     orders_router,
     pickup_router,
 )
+from app.routers.orders import run_read_time_cancel
 from app.services.dashboard import get_home_dashboard
+from app.services.groups import list_user_groups
 from app.session import configure_session_middleware, get_current_user
 from app.templating import render
 
@@ -64,9 +66,13 @@ async def index(
     db: Annotated[AsyncSession, Depends(get_session)],
 ) -> HTMLResponse:
     current_user = get_current_user(request)
-    dashboard = (
-        await get_home_dashboard(db, user_id=current_user.id) if current_user is not None else None
-    )
+    dashboard = None
+    if current_user is not None:
+        user_id = current_user.id
+        # Kalan miktarlar gösterilmeden önce kullanıcının gruplarındaki süresi dolanları iptal et.
+        for group in await list_user_groups(db, user_id=user_id):
+            await run_read_time_cancel(db, group_id=group["group_id"])
+        dashboard = await get_home_dashboard(db, user_id=user_id)
     return render(request, "index.html", {"dashboard": dashboard})
 
 

@@ -22,6 +22,7 @@ from app.permissions import (
     require_group_manager,
     require_user,
 )
+from app.routers.orders import run_read_time_cancel
 from app.services.dashboard import list_open_lists_for_groups, list_owned_lists_for_producer
 from app.services.groups import (
     WEEKDAYS,
@@ -168,10 +169,15 @@ async def group_detail_page(
     membership: Annotated[Membership, Depends(require_active_member)],
 ):
     """Render the group detail page for active group members."""
-    group = await get_group_with_pickup_days(db, group_id=membership.group_id)
+    group_id = membership.group_id
+    membership_id = membership.id
+    role = membership.role
+    # Kalan miktarlar gösterilmeden önce süresi dolan siparişleri iptal et.
+    await run_read_time_cancel(db, group_id=group_id)
+    group = await get_group_with_pickup_days(db, group_id=group_id)
 
-    is_manager = membership.role == ROLE_MANAGER
-    is_producer = membership.role == ROLE_PRODUCER
+    is_manager = role == ROLE_MANAGER
+    is_producer = role == ROLE_PRODUCER
     # Full invite URL (scheme + host) for the manager to share; behind nginx the
     # scheme comes from X-Forwarded-Proto (uvicorn proxy_headers, FORWARDED_ALLOW_IPS).
     invite_url = (
@@ -180,12 +186,10 @@ async def group_detail_page(
         else None
     )
     open_lists = (
-        await list_open_lists_for_groups(db, group_ids=[group.id])
-        if membership.role == ROLE_CONSUMER
-        else []
+        await list_open_lists_for_groups(db, group_ids=[group.id]) if role == ROLE_CONSUMER else []
     )
     producer_lists = (
-        await list_owned_lists_for_producer(db, membership_ids=[membership.id])
+        await list_owned_lists_for_producer(db, membership_ids=[membership_id])
         if is_producer
         else []
     )
@@ -202,7 +206,7 @@ async def group_detail_page(
             "pickup_day_labels": format_pickup_day_labels(group),
             "is_manager": is_manager,
             "is_producer": is_producer,
-            "role_label": get_role_label(membership.role),
+            "role_label": get_role_label(role),
             "invite_url": invite_url,
             "open_lists": open_lists,
             "producer_lists": producer_lists,

@@ -4,11 +4,11 @@ import logging
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -25,7 +25,6 @@ from app.permissions import (
     LIST_STATUS_PUBLISHED,
     ROLE_CONSUMER,
     STATUS_ACTIVE,
-    is_harvest_list_closed,
 )
 from app.services.applications import format_datetime_tr
 from app.services.harvest_lists import format_order_deadline, format_price_tr
@@ -55,6 +54,15 @@ ORDER_STATUS_LABEL_NOT_PICKED_UP = "Alınmadı"
 PAID_ORDER_STATUSES = (ORDER_STATUS_PAID, ORDER_STATUS_READY_FOR_PICKUP, ORDER_STATUS_PICKED_UP)
 NO_PAID_ORDERS_MESSAGE = "Bu listede ödenmiş sipariş yok."
 NO_UNCOLLECTED_ORDERS_MESSAGE = "Alınmadı durumunda sipariş yok."
+
+# Ödenmemiş sipariş kuralları: ödeme süresi ve liste başına ödenmemiş sipariş sınırı.
+PAYMENT_WINDOW = timedelta(minutes=30)
+MAX_UNPAID_ORDERS_PER_LIST = 2
+UNPAID_ORDER_STATUSES = (ORDER_STATUS_PENDING_PAYMENT, ORDER_STATUS_CANCELLED)
+UNPAID_ORDER_LIMIT_MESSAGE = (
+    f"Bu listede ödenmemiş {MAX_UNPAID_ORDERS_PER_LIST} siparişiniz olduğu için "
+    "yeni sipariş veremezsiniz."
+)
 
 # Bitişe bu kadar ya da daha az kalınca hatırlatma gösterilir (FR-4.9.23).
 PICKUP_REMINDER_WINDOW = timedelta(hours=24)
@@ -200,6 +208,73 @@ def compute_total(items: list[dict], quantities: Mapping[int, int]) -> Decimal:
     return total
 
 
+def _as_utc(value: datetime) -> datetime:
+    """Treat a naive datetime as UTC, matching the existing formatter (K-034)."""
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
+def payment_deadline(created_at: datetime, order_deadline: datetime) -> datetime:
+    """Ödeme sonu: sipariş oluşturulma + 30 dk ile listenin son sipariş zamanından erkeni."""
+    return min(_as_utc(created_at) + PAYMENT_WINDOW, _as_utc(order_deadline))
+
+
+def is_pending_order_expired(
+    *,
+    order_created_at: datetime,
+    list_status: str,
+    order_deadline: datetime,
+    now: datetime,
+) -> bool:
+    """Ödeme bekleyen sipariş süresi doldu mu? Ödeme sonu sınır anında dolmuş sayılır.
+
+    Liste son sipariş zamanı yalnız yayındaki listelerde uygulanır (mevcut davranış).
+    """
+    now = _as_utc(now)
+    return _as_utc(order_created_at) + PAYMENT_WINDOW <= now or (
+        list_status == LIST_STATUS_PUBLISHED and _as_utc(order_deadline) <= now
+    )
+
+
+async def count_unpaid_orders(
+    db: AsyncSession, *, harvest_list_id: int, consumer_membership_id: int
+) -> int:
+    """Aynı listedeki, aynı tüketicinin ödenmemiş (bekleyen ya da iptal) sipariş sayısı."""
+    count = await db.scalar(
+        select(func.count(Order.id)).where(
+            Order.harvest_list_id == harvest_list_id,
+            Order.consumer_membership_id == consumer_membership_id,
+            Order.status.in_(UNPAID_ORDER_STATUSES),
+            Order.payment_status == PAYMENT_STATUS_UNPAID,
+        )
+    )
+    return int(count or 0)
+
+
+async def has_reached_unpaid_limit(
+    db: AsyncSession, *, harvest_list_id: int, consumer_membership_id: int
+) -> bool:
+    """Tüketici bu listede en çok ödenmemiş sipariş sınırına ulaştı mı?"""
+    return (
+        await count_unpaid_orders(
+            db,
+            harvest_list_id=harvest_list_id,
+            consumer_membership_id=consumer_membership_id,
+        )
+        >= MAX_UNPAID_ORDERS_PER_LIST
+    )
+
+
+async def _lock_membership(db: AsyncSession, consumer_membership_id: int) -> None:
+    """Sipariş oluştururken tüketici üyeliğini kilitler; aynı tüketicinin eşzamanlı
+    siparişleri sırayla sayılır ve ödenmemiş sipariş sınırı aşılmaz.
+
+    Kilit, kalem kilitlerinden sonra alınır: mevcut kilit sırası korunur.
+    """
+    await db.execute(
+        select(Membership.id).where(Membership.id == consumer_membership_id).with_for_update()
+    )
+
+
 @dataclass(slots=True)
 class OrderResult:
     order_id: int | None = None
@@ -207,6 +282,7 @@ class OrderResult:
     error: str | None = None
     conflict: bool = False
     nothing_to_order: bool = False
+    limit_reached: bool = False
 
 
 async def _lock_items(
@@ -288,6 +364,15 @@ async def create_order(
             await db.rollback()
             return OrderResult(nothing_to_order=True)
 
+        await _lock_membership(db, consumer_membership_id)
+        if await has_reached_unpaid_limit(
+            db,
+            harvest_list_id=harvest_list_id,
+            consumer_membership_id=consumer_membership_id,
+        ):
+            await db.rollback()
+            return OrderResult(limit_reached=True)
+
         short = {
             quantity_field(item.id): stock_message(item.quantity_available, item.unit)
             for item, _ in rows
@@ -321,6 +406,7 @@ async def create_order(
             status=ORDER_STATUS_PENDING_PAYMENT,
             payment_status=PAYMENT_STATUS_UNPAID,
             total_amount=total,
+            created_at=_now(),
         )
         db.add(order)
         await db.flush()
@@ -362,19 +448,28 @@ def _now() -> datetime:
 
 
 async def _lock_expired_orders(db: AsyncSession, *, now: datetime, filters: list) -> list[int]:
-    """Son sipariş zamanı geçmiş listelerin ödeme bekleyen siparişlerini id sırasıyla kilitler.
+    """Süresi dolmuş ödeme bekleyen siparişleri id sırasıyla kilitler.
+
+    Ödeme süresi dolmuş (created_at + 30 dk ≤ now) ya da yayındaki listenin son
+    sipariş zamanı geçmiş siparişler; açık listelerde de 30 dakika kuralı uygulanır.
 
     READ COMMITTED'da FOR UPDATE, başka işlemin kilitlediği satırı bekledikten sonra
     WHERE koşulunu yeniden değerlendirir: o arada ödenmiş ya da iptal edilmiş sipariş
     sonuçta yer almaz.
     """
+    cutoff = now - PAYMENT_WINDOW
     result = await db.scalars(
         select(Order.id)
         .join(HarvestList, HarvestList.id == Order.harvest_list_id)
         .where(
             Order.status == ORDER_STATUS_PENDING_PAYMENT,
-            HarvestList.status == LIST_STATUS_PUBLISHED,
-            HarvestList.order_deadline <= now,
+            or_(
+                Order.created_at <= cutoff,
+                and_(
+                    HarvestList.status == LIST_STATUS_PUBLISHED,
+                    HarvestList.order_deadline <= now,
+                ),
+            ),
             *filters,
         )
         .order_by(Order.id)
@@ -440,14 +535,16 @@ async def cancel_expired_orders(
     order_id: int | None = None,
     now: datetime | None = None,
 ) -> list[int]:
-    """Okuma anında iptal: kapsamdaki, son sipariş zamanı geçmiş listelerin ödeme bekleyen
-    siparişlerini iptal eder ve stoğu geri yazar (FR-4.6.31 – FR-4.6.33).
+    """Okuma anında iptal: kapsamdaki, ödeme süresi ya da liste süresi dolmuş ödeme
+    bekleyen siparişleri iptal eder ve stoğu geri yazar (FR-4.6.31 – FR-4.6.33).
 
-    Kapsam: liste, grup, oturumdaki kullanıcının aktif Tüketici üyelikleri ya da tek
-    sipariş. İptal edilecek sipariş yoksa hiçbir şey yazılmaz. Durum değişikliği ve
-    geri yazım tek işlemdedir; hata olursa hiçbiri kalmaz. Bağlantı hatası yeniden
-    fırlatılır (503); diğer hatada OrderCancelError (500). Arka plan işi yok; bu
-    fonksiyon yalnız sipariş ya da listeyi okuyan isteklerden çağrılır.
+    Ödeme süresi created_at + 30 dk ile listenin son sipariş zamanından erkenidir;
+    açık listelerde de uygulanır. Kapsam: liste, grup, oturumdaki kullanıcının aktif
+    Tüketici üyelikleri ya da tek sipariş. İptal edilecek sipariş yoksa hiçbir şey
+    yazılmaz. Durum değişikliği ve geri yazım tek işlemdedir; hata olursa hiçbiri
+    kalmaz. Bağlantı hatası yeniden fırlatılır (503); diğer hatada OrderCancelError
+    (500). Arka plan işi yok; bu fonksiyon yalnız sipariş ya da listeyi okuyan
+    isteklerden çağrılır.
     """
     filters: list = []
     if harvest_list_id is not None:
@@ -472,8 +569,7 @@ async def cancel_expired_orders(
     try:
         locked = await _lock_expired_orders(db, now=now or _now(), filters=filters)
         if not locked:
-            # Kilit yok, yazım yok: açık işlem yalnız okuma içerir.
-            await db.commit()
+            # Kilit yok, yazım yok: açık işlem yalnız okuma içerir; commit gerekmez.
             return []
         cancelled = await _cancel_locked(db, locked)
         await db.commit()
@@ -510,11 +606,12 @@ class PaymentResult:
 
 
 async def _lock_order(db: AsyncSession, order_id: int):
-    """Siparişi kilitler; durumunu ve listesinin kapanma bilgisini okur."""
+    """Siparişi kilitler; durumunu, oluşturulma zamanını ve listesinin bilgisini okur."""
     return (
         await db.execute(
             select(
                 Order.status,
+                Order.created_at,
                 HarvestList.status.label("list_status"),
                 HarvestList.order_deadline,
             )
@@ -531,8 +628,9 @@ async def pay_order(
     """Simüle ödeme: ödeme bekliyor → ödendi (FR-4.6.22).
 
     Sipariş satırı kilitlidir: iki eşzamanlı ödemede ya da ödeme ile okuma anında
-    iptal yarışında yalnız biri kazanır. Liste kapanmışsa sipariş aynı işlemde
-    iptal edilir ve 409 "iptal edildi" döner. Kart verisi okunmaz (FR-4.6.23).
+    iptal yarışında yalnız biri kazanır. Ödeme süresi (30 dk ya da liste sonu)
+    dolmuşsa sipariş aynı işlemde iptal edilir ve 409 "iptal edildi" döner; ödenmiş
+    siparişe dokunulmaz. Kart verisi okunmaz (FR-4.6.23).
     """
     now = now or _now()
     try:
@@ -541,8 +639,11 @@ async def pay_order(
             await db.rollback()
             return PaymentResult(error=UNEXPECTED_ERROR_MESSAGE)
 
-        if row.status == ORDER_STATUS_PENDING_PAYMENT and is_harvest_list_closed(
-            status=row.list_status, order_deadline=row.order_deadline, now=now
+        if row.status == ORDER_STATUS_PENDING_PAYMENT and is_pending_order_expired(
+            order_created_at=row.created_at,
+            list_status=row.list_status,
+            order_deadline=row.order_deadline,
+            now=now,
         ):
             await _cancel_locked(db, [order_id])
             await db.commit()
@@ -597,10 +698,21 @@ async def _order_lines(db: AsyncSession, order_ids: list[int]) -> dict[int, list
 
 
 async def get_order_summary(db: AsyncSession, order_id: int) -> dict:
-    """Ödeme sayfası: siparişin ürünleri, miktarları ve toplamı (FR-4.6.19)."""
-    total = await db.scalar(select(Order.total_amount).where(Order.id == order_id))
+    """Ödeme sayfası: siparişin ürünleri, miktarları, toplamı ve ödeme sonu (FR-4.6.19)."""
+    row = (
+        await db.execute(
+            select(Order.total_amount, Order.created_at, HarvestList.order_deadline)
+            .join(HarvestList, HarvestList.id == Order.harvest_list_id)
+            .where(Order.id == order_id)
+        )
+    ).one()
     lines = await _order_lines(db, [order_id])
-    return {"items": lines[order_id], "total_label": format_price_tr(total)}
+    deadline = payment_deadline(row.created_at, row.order_deadline)
+    return {
+        "items": lines[order_id],
+        "total_label": format_price_tr(row.total_amount),
+        "payment_deadline_label": format_order_deadline(deadline),
+    }
 
 
 # Toplama listesi (UC6, FR-4.7.3 – FR-4.7.11) -----------------------------------
